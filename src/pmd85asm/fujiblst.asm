@@ -1,0 +1,45 @@
+; fujiblst.asm -- FujiBlast for the Tesla PMD 85, in 8080 assembly.
+;
+; The Bally Astrocade's Z80 client (src/astrocade) transcribed: its logic
+; and link, routine for routine and name for name (z88dk-z80asm -m8080
+; takes its zmac syntax and makes the 8080's own of jr, djnz, ldir, sbc hl
+; and the 16-bit loads), on the PMD 85's own layer: the C client's
+; src/pmd85 asm (the 8253 clock, the keyboard and Becker port, the drawing
+; core, the beeper) and its art (gen/pmd85/gfxdata.c). The PMD 85's 32K is
+; flat: the Astrocade's pages are plain modules here, its mailbox the
+; DriveWire link. fujinet-lib opens and closes the socket and does the
+; appkeys. Built by src/pmd85asm/build.sh with zcc +pmd85 (its start-up
+; sets the stack and calls _main).
+
+        INCLUDE "proto.inc"
+        INCLUDE "artequ.inc"
+        INCLUDE "equ.inc"
+        INCLUDE "macros.inc"
+        INCLUDE "ram.inc"
+
+        SECTION code_user
+
+        PUBLIC  _main
+        EXTERN  _pmd_timer_init
+        EXTERN  pmd_tick
+        EXTERN  _pmd_frames
+        EXTERN  _pmd_kscan
+        EXTERN  _pmd_dir
+        EXTERN  _pmd_btn
+        EXTERN  _g_glyph
+        EXTERN  _g_glyph2
+        EXTERN  _g_blit
+        EXTERN  _g_src
+        EXTERN  _g_dst
+        EXTERN  _g_w
+        EXTERN  _g_h
+        EXTERN  _g_attr
+        EXTERN  _g_inv
+        EXTERN  _font_gfx
+        EXTERN  _logo_rows
+        EXTERN  _logo_line
+
+        INCLUDE "core.inc"
+        INCLUDE "text.inc"
+        INCLUDE "main.inc"
+        INCLUDE "menu.inc"

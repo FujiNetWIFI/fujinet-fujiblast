@@ -292,7 +292,7 @@ adam/r2r-post::
 build/fnlib-adam/fujinet-adam.lib: tools/z80/fnlib_adam.sh
 	tools/z80/fnlib_adam.sh $(FNLIB_EXP) $(FNLIB_COMMIT) build/fnlib-adam
 
-.PHONY: gen-atari5200 gen-atari7800 gen-atari gen-apple2 gen-msdos gen-adam gen-msxrom server proto intv o2 o2-rig arcadia arcadia-rig atari2600 atari2600-rig astrocade astrocade-rig channelf channelf-rig studio2 studio2-rig coleco coleco-rig FORCE
+.PHONY: gen-atari5200 gen-atari7800 gen-atari gen-apple2 gen-msdos gen-adam gen-msxrom server proto intv o2 o2-rig arcadia arcadia-rig atari2600 atari2600-rig astrocade astrocade-rig pmd85asm channelf channelf-rig studio2 studio2-rig coleco coleco-rig FORCE
 
 # ---- Intellivision (the FujiNet cartridge) ----------------------------------
 # IntyBASIC, not mekkogx: src/intv/Makefile builds it (the compiler too).
@@ -339,6 +339,13 @@ astrocade:
 
 astrocade-rig:
 	DEFSRV=127.0.0.1:9910 OUT=build/astrocade-rig/obj R2R=build/astrocade-rig bash src/astrocade/build.sh
+
+# ---- Tesla PMD 85 in 8080 assembly (in progress) --------------------------------
+# The Astrocade's client transcribed to 8080 on the C client's PMD 85 layer:
+# src/pmd85asm/build.sh, zcc +pmd85 (r2r/pmd85asm/fujiblst.ptp). Needs
+# fujinet-lib fetched by `make pmd85` first. SERVER= as for the others.
+pmd85asm:
+	$(if $(SERVER),DEFSRV=$(SERVER)) bash src/pmd85asm/build.sh
 
 # ---- Fairchild Channel F (the FujiNet cartridge) -------------------------------
 # F8 assembly (Macroassembler AS), not mekkogx: src/channelf/build.sh builds
