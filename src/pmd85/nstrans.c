@@ -49,7 +49,10 @@ static uint8_t dwq[10];
 uint8_t nst_rhead, nst_rtail;           /* the ring's (pmdio.asm's) */
 #define rhead nst_rhead
 #define rtail nst_rtail
-static uint8_t obuf[OMAX], olen, oover; /* the frame being sent */
+uint8_t nst_obuf[OMAX], nst_olen;     /* the frame being sent (neta.asm's too) */
+static uint8_t oover;
+#define obuf nst_obuf
+#define olen nst_olen
 static uint8_t is_open, lost, garbled, more;
 static uint16_t polled;
 
@@ -136,16 +139,21 @@ void nst_close(void)
 }
 
 /* Gathered in obuf (no bus call comes between a frame's bytes), then sent
- * in one write at the frame's end. */
+ * in one write at the frame's end (nst_flush; neta.asm's nst_send encodes a
+ * whole frame into obuf and calls it itself). */
 void nst_put(uint8_t c)
 {
-    uint8_t e;
     if (olen < OMAX)
         obuf[olen++] = c;
     else
         oover = 1;
-    if (c)
-        return;
+    if (!c)
+        nst_flush();
+}
+
+void nst_flush(void)
+{
+    uint8_t e;
     pmd_tick();                 /* (sending a frame takes a while: see nst_frame) */
     if (!oover && is_open) {
         /* how it went: 1, the FujiNet's SUCCESS (a write without this

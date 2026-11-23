@@ -21,8 +21,20 @@
                                  * link opens can be lost while FujiNet dials) */
 #define RESYNC_GAP 30           /* frames between RESYNCs */
 
+#ifdef PLAT_NET_ASM
+/* The platform has its own (src/pmd85/neta.asm): send's encoding, and a
+ * patch frame's applying (into stage, the span widened; returns whether it
+ * touched the map). They read stage and the span: not static. */
+void nst_send(uint8_t type, const uint8_t *p, uint8_t n);
+uint8_t net_patch(uint8_t n) __z88dk_fastcall;
+#define send nst_send
+#define NET_SHARED
+#else
+#define NET_SHARED static
+#endif
+
 uint8_t st[STATE_SIZE];
-static uint8_t stage[STATE_SIZE];
+NET_SHARED uint8_t stage[STATE_SIZE];
 uint8_t tables[MAX_TABLES][TABLE_REC];
 uint8_t net_err, net_heard;
 uint8_t net_map;                /* a commit since play_state looked changed the map */
@@ -30,7 +42,7 @@ static uint8_t stage_map;       /* a patch to the staged state touched the map *
 #ifdef PLAT_COMMIT_SPAN
 /* (a slow CPU: a commit copies only what the patches since the last one
  * touched, not all 247 bytes; st and stage are the same outside it) */
-static uint8_t span_lo, span_hi = STATE_SIZE;
+NET_SHARED uint8_t span_lo, span_hi = STATE_SIZE;
 #endif
 
 static uint8_t link, joined, seq, credited, resync_hold, resync_owed;
@@ -45,6 +57,7 @@ static uint8_t q_ask;           /* division in a pass: cc65's is slow) */
 
 const uint8_t seat_off[SEATS] = { 0, PLAYER_SIZE, 2 * PLAYER_SIZE, 3 * PLAYER_SIZE };
 const uint8_t seat_bit[SEATS] = { 1, 2, 4, 8 };
+#ifndef PLAT_NET_ASM
 static uint8_t raw[24];
 
 /* a + b, mod 255, with no division (256 is 1, mod 255) */
@@ -82,6 +95,7 @@ static void send(uint8_t type, const uint8_t *p, uint8_t n)
     }
     nst_put(0);
 }
+#endif
 
 static void send_credit(void)
 {
@@ -168,6 +182,10 @@ uint8_t net_poll(void)
         }
         switch (nst_buf[0]) {
         case CS_PATCH:
+#ifdef PLAT_NET_ASM
+            stage_map |= net_patch(n);
+            break;
+#endif
             for (p = 1; p + 2 <= n; p += len) {
                 off = nst_buf[p];
                 len = nst_buf[p + 1];

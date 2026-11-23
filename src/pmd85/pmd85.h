@@ -56,7 +56,8 @@ uint8_t pmd_dw_in(uint8_t *buf, uint16_t n);        /* 1: they came; 0: timed ou
 void pmd_dw_out(const uint8_t *buf, uint16_t n);
 uint8_t pmd_ring_in(uint8_t at, uint8_t n);         /* into the link's ring, from at on */
 uint8_t map_bomb(const uint8_t *map, uint8_t from);  /* gfxa.asm */
-uint8_t nst_cobs(void);         /* nstrans.c's frame decoder, in asm */
+uint8_t nst_cobs(void);
+void nst_flush(void);           /* nstrans.c: obuf's frame, sent */         /* nstrans.c's frame decoder, in asm */
 extern uint8_t nst_dec[4];      /* its state: dlen, drem, dzero, dbad */
 
 /* Video RAM's hidden columns (48-63 of each line, never shown) hold:

@@ -66,7 +66,10 @@ The screens say ESC and FIRE as on the other ports.
   CoCo does. fujinet-lib opens and closes it and does the appkeys. Reads give
   up after a second. The bytes go straight from the port into the ring, and
   the COBS decoding and the Fletcher sum are 8080 code (`nst_cobs` in
-  `pmdio.asm`): in C they took a third of the arena's time.
+  `pmdio.asm`): in C they took a third of the arena's time. So are two of
+  `net.c`'s loops, behind `PLAT_NET_ASM` (`neta.asm`, after the Astrocade's
+  link): a patch frame's applying and a frame's encoding for sending, 2.7
+  times faster than sccz80's C (2.4 for the patches, 5.7 for sending).
 - **Sound** (`sound.c`, `beep.asm` from the Fuji Battleship port). The beeper
   holds the CPU while it plays: in the arena the effects are blips of a few
   ms, and the jingles play on the title, the countdown and the results. There

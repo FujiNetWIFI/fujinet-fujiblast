@@ -575,7 +575,7 @@ ifeq ($(PLATFORM),pmd85)
   endif
 endif
 CFLAGS_EXTRA_PMD85 += -DPLAT_SEATS_WHEN_DRAWN -DPLAT_MAP_NEXT -DPLAT_COMMIT_SPAN -DPLAT_FAST_SEAT -DPLAT_NO_TEST \
-                      -DPLAT_WALK_ELAPSED \
+                      -DPLAT_WALK_ELAPSED -DPLAT_NET_ASM \
                       -DMOVE_EVERY=6 -DTOWARD_STEP=UNIT -DKEY_END_NAME='"\"EOL\""' \
                       -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""'
 ifeq ($(PMD85_SOFT_TIMER),1)

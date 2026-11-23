@@ -6,6 +6,7 @@ goes.
     make server
     make pmd85 CFLAGS_EXTRA=-DPMD85_STATS SERVER=localhost:9911
     python3 tools/pmd85/arena.py [r2r/pmd85/fujiblst] [--shots DIR] [--seconds S]
+                                 [--keep-profile FILE]
 
 (the pass counters, and the rig's own server; SERVER is remembered in
 gen/server, so give the usual one again at the next build)
@@ -42,13 +43,15 @@ STEP = 250              # 5 s between counter reads
 
 def main():
     args = sys.argv[1:]
-    base, shots, seconds = "r2r/pmd85/fujiblst", None, 30
+    base, shots, seconds, keep = "r2r/pmd85/fujiblst", None, 30, None
     while args:
         a = args.pop(0)
         if a == "--shots":
             shots = args.pop(0)
         elif a == "--seconds":
             seconds = int(args.pop(0))
+        elif a == "--keep-profile":
+            keep = args.pop(0)
         else:
             base = a
     end = START + seconds * 50
@@ -80,13 +83,13 @@ def main():
     bots = subprocess.Popen([os.path.join(ROOT, "server", "blastbot"), "-addr", f"localhost:{PORT}",
                              "-table", "blast4", "-n", "3", "-start", "4", "-games", "1"], **quiet)
     try:
-        run(cmd, shots)
+        run(cmd, shots, keep)
     finally:
         bots.terminate()
         server.terminate()
 
 
-def run(cmd, shots):
+def run(cmd, shots, keep):
     with tempfile.TemporaryDirectory() as tmp:
         prof = os.path.join(tmp, "prof.txt")
         # (FujiNet's log capture takes over stdout: the output comes out
@@ -101,6 +104,9 @@ def run(cmd, shots):
             p, dr = (p1 - p0) & 0xFFFF, (d1 - d0) & 0xFFFF
             print(f"            {p / 5:8.1f}  {dr / 5:7.1f}  {5000 / p if p else 0:9.1f}")
         sys.stdout.flush()
+        if keep and os.path.exists(prof):
+            import shutil
+            shutil.copy(prof, keep)
         if os.path.exists(prof):
             subprocess.run([sys.executable, os.path.join(HERE, "profile.py"), prof, cmd[4], "25"])
     if shots:
