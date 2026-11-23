@@ -73,8 +73,13 @@ void message(const char *a, const char *b, uint8_t frames)
     gfx_show();
     for (;;) {
         tick();
-        if (frames ? !--frames : ev_btn || ev_key == KEY_RETURN)
+        /* (not one ?: with || in it: z88dk's sccz80 optimiser loses a label) */
+        if (frames) {
+            if (!--frames)
+                break;
+        } else if (ev_btn || ev_key == KEY_RETURN) {
             break;
+        }
     }
 }
 

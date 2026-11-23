@@ -21,6 +21,7 @@
 #   make h89-cpm                   r2r/h89-cpm/fujiblst.h8d (Heathkit H89, CP/M: FUJIBLST.COM on an H17 disk; the H19's characters)
 #   make h89-boot                  r2r/h89-cpm/fujiblst-boot.h8d (the same on a bootable 64K CP/M disk)
 #   make h89-hdos                  r2r/h89-hdos/fujiblst.h8d (Heathkit H89, HDOS 2.0: FUJIBLST.ABS on an H17 disk)
+#   make pmd85                     r2r/pmd85/fujiblst.ptp (Tesla PMD 85, the Becker port; mono; PMD85_SOFT_TIMER=1 without the 8253)
 #   defoogi make atari             the same in the toolchain container
 #   make SERVER=host:9910          server used when the lobby gave none (remembered)
 #   make server                    server/fujiblastd and server/blastbot (Go)
@@ -32,7 +33,7 @@
 # Music: music/play.txt (tools/mus.py); tools/mkmus_<platform>.py likewise.
 
 PRODUCT = fujiblst
-PLATFORMS = atari apple2 msdos adam msxrom atari7800 atari5200 nes sms coco h89-cpm h89-hdos
+PLATFORMS = atari apple2 msdos adam msxrom atari7800 atari5200 nes sms coco h89-cpm h89-hdos pmd85
 
 # the TMS9918A code (src/tms9918) is the Adam's and the MSX's; src/h89 and
 # gen/h89 are both H89 systems'
@@ -550,6 +551,58 @@ gen-h89: gen/config.h gen/h89/gfxdata.c build/fnlib-h89/fujinet-h89.lib
 gen/h89/gfxdata.c gen/h89/gfxcodes.h&: tools/mkgfx_h89.py gfx/h89/art.txt
 	@mkdir -p gen/h89
 	$(PYTHON) tools/mkgfx_h89.py gen/h89
+
+# ---- Tesla PMD 85 (models 1, 2, 2A, 3) ------------------------------------------
+# z88dk's +pmd85: an 8080, so sccz80 and 8080 assembly only (z80asm -m8080).
+# The hardware layer is the Fuji Battleship PMD 85 port's (src/pmd85/timer.asm,
+# beep.asm, gfx/pmd85/font.txt): the 8253 polled for a 50 Hz clock, the
+# beeper. The screen is the 288x256 bitmap, mono, drawn straight into video
+# RAM (src/pmd85/gfx.c, gfxa.asm; art by tools/mkgfx_pmd85.py); the keyboard
+# is scanned whole (pmdio.asm). The link to the server is the FujiNet's
+# DriveWire on the Becker port, an N:TCP socket driven by hand as the CoCo
+# does (src/pmd85/nstrans.c); fujinet-lib 5.1.0 opens and closes, and does
+# the appkeys. The program loads at 0 and must end by 7E00H: its stack is
+# 7E00H-7FFFH, over the monitor's buffers (the game never goes back to the
+# monitor), whatever stack the loader left (tools/pmd85/memcheck.py checks).
+#   PMD85_SOFT_TIMER=1   time from busy waits, not the 8253 (r2r/pmd85/fujiblst-soft.*)
+#   TEST_SCENE=n         a test scene (src/test.c): too big for a PMD 85, for
+#                        tools/pmd85/rig.py (z88dk-ticks), with PMD85_SP=0xC000
+PMD85_SP ?= 0x8000
+ifeq ($(PLATFORM),pmd85)
+  EXTRA_INCLUDE += gen/pmd85 src/pmd85
+  ifeq ($(PMD85_SOFT_TIMER),1)
+    PRODUCT = fujiblst-soft
+  endif
+endif
+CFLAGS_EXTRA_PMD85 += -DPLAT_SEATS_WHEN_DRAWN -DPLAT_MAP_NEXT -DPLAT_COMMIT_SPAN -DPLAT_FAST_SEAT -DPLAT_NO_TEST \
+                      -DPLAT_WALK_ELAPSED \
+                      -DMOVE_EVERY=6 -DTOWARD_STEP=UNIT -DKEY_END_NAME='"\"EOL\""' \
+                      -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""'
+ifeq ($(PMD85_SOFT_TIMER),1)
+  CFLAGS_EXTRA_PMD85 += -DPMD85_SOFT_TIMER
+  ASFLAGS_EXTRA_PMD85 += -DPMD85_SOFT_TIMER
+endif
+ifneq ($(TEST_SCENE),)
+  CFLAGS_EXTRA_PMD85 += -DTEST_SCENE=$(TEST_SCENE) -DTEST_ARG=$(or $(TEST_ARG),0)
+endif
+LDFLAGS_EXTRA_PMD85 += -m -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_FOPEN_MAX=0 \
+                       -pragma-define:CLIB_OPEN_MAX=0 -pragma-define:CLIB_EXIT_STACK_SIZE=0 \
+                       -pragma-define:CRT_ENABLE_COMMANDLINE=0 -pragma-redirect:fputc_cons=_pmd_nocons \
+                       -pragma-define:REGISTER_SP=$(PMD85_SP)
+EXECUTABLE_EXTRA_DEPS_PMD85 += gen/pmd85/gfxdata.c
+
+r2r/pmd85/$(PRODUCT): gen-pmd85
+
+pmd85/r2r-post::
+	$(if $(TEST_SCENE),-)$(PYTHON) tools/pmd85/memcheck.py $(R2R_PD)/$(PRODUCT).map 0x7E00
+
+.PHONY: gen-pmd85
+gen-pmd85: gen/config.h gen/pmd85/gfxdata.c
+
+gen/pmd85/gfxdata.c gen/pmd85/gfxcodes.h&: tools/mkgfx_pmd85.py tools/artlayout.py tools/png.py gfx/tiles.png gfx/glyphs.png \
+                                          gfx/logo.png gfx/cga/sprites.png gfx/pmd85/font.txt
+	@mkdir -p gen/pmd85
+	$(PYTHON) tools/mkgfx_pmd85.py gen/pmd85
 
 # ---- Atari 7800 (the FujiNet 7800 cartridge) ---------------------------------
 # cc65, a SuperGame image with the cart's RAM, 128K in 16K banks
