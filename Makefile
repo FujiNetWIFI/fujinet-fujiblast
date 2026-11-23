@@ -152,7 +152,8 @@ msdos/disk-post::
 # a module's code and constants to the section named by FB_SECT, and
 # tools/coco/lwlink-fb.py links with src/coco/fujiblst.link and splits the
 # result into fujiblst.bin (LOADM'd) and fujiblhi.bin (the high core and the
-# art, loaded by bank.c). AUTOEXEC.BAS picks the CoCo 3 build on a CoCo 3.
+# art, loaded by bank.c). FUJIBLST.BIN on the disk is a launcher that picks
+# the CoCo 3 build on a CoCo 3 (below: coco/disk-post).
 COCO_TOOLS = $(CURDIR)/tools/coco
 # -O1: CMOC 0.1.100's -O2 drops index reloads (a[i]; b[i]; read b[a[i]])
 CFLAGS_EXTRA_COCO += -O1 -funsigned-char -fomit-frame-pointer -Wno-const \
@@ -181,7 +182,7 @@ ifeq ($(PLATFORM),coco)
   SRC_DIRS = src src/coco src/coco2 gen/coco
   DISK_TOOL := $(DECB)
   # the disk carries the CoCo 3 build too (the second pass, run first)
-  DISK_EXTRA_DEPS += $(foreach s,.bin hi.bin a.bin b.bin,r2r/coco3/$(PRODUCT)$(s))
+  DISK_EXTRA_DEPS += $(foreach s,.bin hi.bin a.bin b.bin,r2r/coco3/$(PRODUCT)$(s)) src/coco/launch/launch.asm src/coco/launch/chainld.asm
 endif
 ifneq ($(TEST_SCENE),)
   CFLAGS_EXTRA_COCO += -DTEST_SCENE=$(TEST_SCENE) -DTEST_ARG=$(or $(TEST_ARG),0)
@@ -194,13 +195,18 @@ COOBJ = build/$(PRODUCT)/coco
 $(COOBJ)/src/coco2/gfx.o $(COOBJ)/src/coco2/gfxa.o $(COOBJ)/gen/coco/gfxdata.o $(COOBJ)/src/play.o: export FB_SECT = hi
 $(COOBJ)/gen/coco/gfxspr.o:                     export FB_SECT = art
 
-# The loader: HDB-DOS runs AUTOEXEC.BAS, which LOADMs the low core. BASIC
-# programs start at $2601, where FUJIBLST.BIN goes: PCLEAR1 moves this one
-# down out of the way first. A CoCo 3 (its IRQ vector is $FEF7, so $FFF8
-# reads $FE) gets the CoCo 3 build, on the same disk.
+# The launcher: the lobby types RUNM"FUJIBLST" (the disk's name) and never
+# runs AUTOEXEC.BAS, so FUJIBLST.BIN is src/coco/launch/launch.asm (at $1000, its
+# loader src/coco/launch/chainld.asm): FUJIBL3 on a CoCo 3 (its IRQ vector is
+# $FEF7, so $FFF8 reads $FE), else FUJIBL2 (the CoCo 1/2 build, mekkogx's
+# FUJIBLST.BIN renamed). AUTOEXEC.BAS (HDB-DOS runs it) LOADMs it too.
 coco/disk-post::
-	printf '10 PCLEAR1:IF PEEK(&HFFF8)=&HFE THEN LOADM"FUJIBL3":EXEC\n20 LOADM"FUJIBLST":EXEC\n' > build/autoexec.bas
+	lwasm --decb -o build/launch.bin --list=build/launch.lst src/coco/launch/launch.asm
+	printf '10 LOADM"FUJIBLST":EXEC\n' > build/autoexec.bas
 	$(DECB) copy -0 -a -l -r build/autoexec.bas $(DISK),AUTOEXEC.BAS
+	$(DECB) copy -b -2 -r r2r/coco/$(PRODUCT).bin $(DISK),FUJIBL2.BIN
+	$(DECB) kill $(DISK),FUJIBLST.BIN
+	$(DECB) copy -b -2 -r build/launch.bin $(DISK),FUJIBLST.BIN
 	$(DECB) copy -b -2 -r r2r/coco/$(PRODUCT)hi.bin $(DISK),FUJIBLHI.BIN
 	$(call coco3-files,$(DISK))
 
