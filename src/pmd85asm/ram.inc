@@ -50,6 +50,8 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
 ; ---- sound ------------------------------------------------------------------------------
         VAR     SNDQ,1          ; a sound queued (0FFH none)
         VAR     SNDLP,1         ; the round's music on (LOOP)
+        VAR     GATEJ,1         ; the gated sound: its step's jiffies left (0: none)
+        VAR     GATEP,2         ;  and its next step
 
 ; ---- the boot, the menus, the table ---------------------------------------------------
         VAR     MSGID,1         ; the boot's message

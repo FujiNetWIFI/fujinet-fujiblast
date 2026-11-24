@@ -7,6 +7,7 @@
 ; ---- the start ----------------------------------------------------------------------
 _main:  DI                      ; (spr.inc walks data with SP)
         CALL    _pmd_timer_init
+        CALL    GATEOFF
         CALL    GFXINIT
         LD      A,K_NONE
         LD      (EVKEY),A
@@ -87,8 +88,7 @@ FR4:    LD      (DT),A
         LD      A,(FLAGS)
         XOR     FL_MUTE
         LD      (FLAGS),A
-        LD      A,NONE          ; (muted: what was queued not played)
-        LD      (SNDQ),A
+        CALL    SNDOFF          ; (muted: what was queued not played)
         LD      A,SND_SELECT    ; (queued only when on)
         JP      SNDQUE
 
@@ -312,13 +312,13 @@ MK1:    RLCA
         POP     BC
         RET
 
-; SNDOFF: nothing queued, the round's music off (sound.inc plays a sound
-; through, so there is nothing playing to stop). Clobbers A.
+; SNDOFF: nothing queued, the free tones and the round's music off (a
+; beeper sound plays through, so there is nothing else to stop). Clobbers A.
 SNDOFF: LD      A,NONE
         LD      (SNDQ),A
         XOR     A
         LD      (SNDLP),A
-        RET
+        JP      GATEOFF
 
 ; SNDQUE: sound or jingle A (none while muted): played at the next SNDTICK.
 ; Clobbers A.
