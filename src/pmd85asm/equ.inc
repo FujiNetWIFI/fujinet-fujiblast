@@ -90,6 +90,15 @@ S_ARENA EQU     2
 S_ROUND EQU     3
 S_GAME  EQU     4
 
+; ---- the boot's messages (boot.inc MSG; b7 on FAIL's: the room forgotten) -----------
+M_JOIN   EQU    0
+M_NOANS  EQU    1
+M_LOST   EQU    2
+M_NOROOM EQU    3
+M_VERSION EQU   4
+M_CONN   EQU    5
+M_QUIET  EQU    6               ; (none)
+
 NONE    EQU     0FFH
 MAX_TABLES EQU  8
 MOVE_EVERY EQU  4               ; jiffies between our moves, at least

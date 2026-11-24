@@ -102,10 +102,18 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
                                 ;  bit t%8): drawn at the next commit
         VAR     TBLN,1          ; T frames: the count (0FFH: none yet)
         VAR     TBLHAVE,1       ;  and the records in (a bit each)
-        VAR     NBAD,1          ; the rigs': bad frames
-        VAR     DWQ,10          ; a DriveWire exchange's command (dw.inc)
-        VAR     TXBUF,128       ; a WRITE's bytes (COBS frames)
-        VAR     TXN,1           ;  and how many
+        VAR     NBAD,1          ; the rigs': bad frames (saturating)
+        VAR     NXFAIL,1        ;  exchanges that failed
+        VAR     BADLOG,9        ;  the last bad frame's D1 D2 DN FIDX FTYPE S1 S2,
+                                ;  DLEFT DRPOS
+        VAR     NUNIT,1         ; the socket's N: unit (dw.inc)
+        VAR     NOPEN,1         ;  and it is open (fujinet-lib's)
+        VAR     SPEC,80         ;  its "N:TCP://host:port/"
+        VAR     POLLT,1         ; FRAMES' low byte at the last STATUS
+        VAR     DWR,4           ; a STATUS's answer, a WRITE's
+        VAR     TXBUF,72        ; a WRITE's bytes (COBS frames: 63 at most)
+        VAR     TXP,2           ;  and where the next goes
+        VAR     COMMITS,1       ; (the link test's: commits seen)
 
 ; ---- the arena -------------------------------------------------------------------------
         VAR     MVX,1           ; our walker (src/move.c): position, direction,

@@ -38,8 +38,20 @@
         EXTERN  _font_gfx
         EXTERN  _logo_rows
         EXTERN  _logo_line
+        EXTERN  dw_byte
+        EXTERN  _bus_ready
+        EXTERN  _fb_akread
+        EXTERN  _fb_akwrite
+        EXTERN  _fb_open
+        EXTERN  _fb_close
+        EXTERN  _fb_akbuf
+
+        INCLUDE "config.inc"
 
         INCLUDE "core.inc"
         INCLUDE "text.inc"
         INCLUDE "main.inc"
         INCLUDE "menu.inc"
+        INCLUDE "boot.inc"
+        INCLUDE "dw.inc"
+        INCLUDE "net.inc"
