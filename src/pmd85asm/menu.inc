@@ -289,7 +289,16 @@ TL3:    OR      A               ; the count: none is no answer
         LD      B,0
         LD      C,ST_FULL
         CALL    CENTRE
-        LD      C,0
+        CALL    TLROWS
+        XOR     A               ; asked again in LIST_AGAIN
+        LD      (TLASK),A
+        LD      HL,0
+        LD      (JOINT),HL
+        JP      TLON
+
+; TLROWS: the rooms' lines (NSEL of them), the cursor's column blank.
+; Clobbers A, BC, DE, HL.
+TLROWS: LD      C,0
 TL4:    PUSH    BC              ; room i on row 5 + 2i
         CALL    TBLREC
         PUSH    HL
@@ -345,7 +354,66 @@ TL8:    LD      DE,WORK+24
         LD      A,(NSEL)
         CP      C
         JR      NZ,TL4
-        JP      TLON
+        RET
+
+; TLREF: while the list is up, it is asked for again every LIST_AGAIN
+; jiffies: the seats and what each room does stay current, and the answer
+; keeps the link alive (the server answers a PING only at a table, so
+; without it the link was given up after DEAD_AFTER). A whole answer
+; redraws the lines (TLASK: one is awaited), or the list afresh when the
+; count changed (NSEL 0). Clobbers A, BC, DE, HL.
+TLREF:  LD      A,(TLASK)
+        OR      A
+        JR      Z,TLR2
+        LD      A,(TBLN)        ; awaited: all in?
+        CP      0FFH
+        JR      Z,TLR2
+        OR      A
+        JR      Z,TLR1           ; (no rooms: the list kept)
+        LD      C,A
+        LD      B,0
+        LD      HL,TMASK-1
+        ADD     HL,BC
+        LD      A,(TBLHAVE)
+        AND     (HL)
+        CP      (HL)
+        JR      NZ,TLR2
+        LD      A,(NSEL)
+        CP      C
+        JR      Z,TLR0
+        XOR     A               ; another count: drawn afresh
+        LD      (NSEL),A
+        LD      (SEL),A
+        LD      (TLASK),A
+        LD      HL,0
+        LD      (JOINT),HL
+        RET
+TLR0:    CALL    TLROWS
+        LD      A,0FFH          ; (the cursor again)
+        LD      (SELD),A
+TLR1:    XOR     A
+        LD      (TLASK),A
+TLR2:    LD      A,(DT)          ; the next ask
+        LD      E,A
+        LD      D,0
+        LD      HL,(JOINT)
+        ADD     HL,DE
+        LD      (JOINT),HL
+        LD      BC,-LIST_AGAIN
+        ADD     HL,BC
+        RET     NC
+        LD      HL,0
+        LD      (JOINT),HL
+        LD      A,0FFH
+        LD      (TBLN),A
+        XOR     A
+        LD      (TBLHAVE),A
+        INC     A
+        LD      (TLASK),A
+        LD      A,(TXF)
+        OR      TX_TABLES
+        LD      (TXF),A
+        RET
 
 ; TBLREC: HL = record C (TBLS + 24 C). Clobbers A, DE.
 TBLREC: LD      A,C
@@ -371,7 +439,11 @@ TLLINE: LD      A,C
         LD      D,A
         RET
 
-TLUI:   LD      A,(PRVDIR)      ; up, down (pushed, not held)
+TLUI:   CALL    TLREF           ; asked again
+        LD      A,(NSEL)
+        OR      A
+        JP      Z,TLON          ; (to be drawn afresh)
+        LD      A,(PRVDIR)      ; up, down (pushed, not held)
         CPL
         LD      B,A
         LD      A,(INDIR)
@@ -434,6 +506,8 @@ TLU6:   LD      A,(SEL)         ; SRVTBL = its id
         SND     SND_SELECT
         LD      A,1
         RET
+
+LIST_AGAIN EQU  300             ; jiffies between the list's asks (DEAD_AFTER 900)
 
 TMASK:  DB      1,3,7,0FH,1FH,3FH,7FH,0FFH
 SPICK:  DB      "PICK A ROOM",0
