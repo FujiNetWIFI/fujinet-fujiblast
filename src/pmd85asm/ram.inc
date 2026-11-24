@@ -49,6 +49,7 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
 
 ; ---- sound ------------------------------------------------------------------------------
         VAR     SNDQ,1          ; a sound queued (0FFH none)
+        VAR     SNDLP,1         ; the round's music on (LOOP)
 
 ; ---- the boot, the menus, the table ---------------------------------------------------
         VAR     MSGID,1         ; the boot's message
@@ -128,15 +129,16 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     DISPX,4         ; where each seat is (units)
         VAR     DISPY,4
         VAR     DIET,4          ; a knocked-out seat's frames (0: none)
-        VAR     MOVT,4          ; the tile each mover is drawn on (0FFH none)
-        VAR     MOVD,1          ;  and which are duds (a bit each)
-        VAR     FLASH,1         ; a blast's flash: frames left
+        VAR     MOVT,4          ; each mover's half-tile column as drawn (0FFH none)
+        VAR     MOVHY,4         ;  and row
         VAR     WASALV,1        ; the alive mask at the last state
         VAR     LASTPH,1        ; the phase at the last state
-        VAR     HUDTMR,1        ; the HUD as drawn: the timer, the alive mask,
-        VAR     HUDALV,1        ;  the wins
-        VAR     HUDWIN,4
+        VAR     HUDTMR,1        ; the HUD as drawn: the timer,
+        VAR     HUDCH,20        ;  its characters
         VAR     STATS,5         ; our stats as drawn
+        VAR     DRAWN,TILES     ; each tile's code as drawn
+        VAR     APHASE,1        ; the fuses' phase drawn (0-3)
+        VAR     DTT,1           ; DRTILE's tile
 ; the screens at a table, the menus
         VAR     RESFIN,1        ; the trophies: the game's end?
         VAR     RESSEAT,1       ;  the winner

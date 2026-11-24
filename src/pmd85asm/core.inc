@@ -305,10 +305,12 @@ MK1:    RLCA
         POP     BC
         RET
 
-; SNDOFF: the jingle off, nothing queued (beep.asm's player comes with
-; the sound). Clobbers A.
+; SNDOFF: the jingle and the round's music off, nothing queued (beep.asm's
+; player comes with the sound). Clobbers A.
 SNDOFF: LD      A,NONE
         LD      (SNDQ),A
+        XOR     A
+        LD      (SNDLP),A
         RET
 
 ; SNDQUE: sound or jingle A (none while muted): played at the next SNDTICK.

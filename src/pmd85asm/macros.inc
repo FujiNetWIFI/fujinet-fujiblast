@@ -15,6 +15,12 @@ SND     MACRO   id
         CALL    SNDQUE
         ENDM
 
+; LOOP: the round's music asked on (1) or off (0); the sound's tick does it.
+LOOP    MACRO   on
+        LD      A,on
+        LD      (SNDLP),A
+        ENDM
+
 ; TXT: the string at adr, window line lin, column cl (a byte), style st.
 TXT     MACRO   adr, lin, cl, st
         LD      HL,adr

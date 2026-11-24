@@ -29,6 +29,9 @@
         EXTERN  _g_glyph
         EXTERN  _g_glyph2
         EXTERN  _g_blit
+        EXTERN  _g_fill
+        EXTERN  _g_val
+        EXTERN  _cell_gfx
         EXTERN  _g_sdraw
         EXTERN  _g_sxor
         EXTERN  _g_at
@@ -64,6 +67,7 @@
         INCLUDE "menu.inc"
         INCLUDE "room.inc"
         INCLUDE "arena.inc"
+        INCLUDE "play.inc"
         INCLUDE "spr.inc"
         INCLUDE "boot.inc"
         INCLUDE "dw.inc"
