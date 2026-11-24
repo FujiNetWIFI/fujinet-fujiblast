@@ -113,7 +113,6 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     DWR,4           ; a STATUS's answer, a WRITE's
         VAR     TXBUF,72        ; a WRITE's bytes (COBS frames: 63 at most)
         VAR     TXP,2           ;  and where the next goes
-        VAR     COMMITS,1       ; (the link test's: commits seen)
 
 ; ---- the arena -------------------------------------------------------------------------
         VAR     MVX,1           ; our walker (src/move.c): position, direction,
@@ -145,6 +144,19 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     RESTMR,1        ;  the timer shown
         VAR     SEL,1           ; a menu's choice
         VAR     NSEL,1          ;  of how many
+        VAR     SELD,1          ;  and the one the cursor is drawn at
+        VAR     TLASK,1         ; the room list: jiffies to asking again
+        VAR     WSNAP,3+SEATS*NAME_LEN+1        ; the waiting room as drawn:
+                                ;  rounds, host, seated, names, our seat
+        VAR     TROSRC,2        ; TROPHIES: the trophy's art
+; the bombers (spr.inc)
+        VAR     WST,16          ; wanted: on, x, y, frame (4 each)
+        VAR     SST,20          ; on the screen: the same, then the byte
+        VAR     SDST,8          ;  and where in video RAM
+        VAR     LFX,1           ; LIFTIF's box: left, past its right,
+        VAR     LFR,1
+        VAR     LFY,1           ;  top, past its bottom
+        VAR     LFB,1
 ; a frame's scratch (play)
         VAR     PME,1           ; we walk this frame: a seat, alive, in play
         VAR     MSPEED,1        ; our speed level

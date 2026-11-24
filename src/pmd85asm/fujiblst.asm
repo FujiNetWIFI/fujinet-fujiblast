@@ -29,6 +29,16 @@
         EXTERN  _g_glyph
         EXTERN  _g_glyph2
         EXTERN  _g_blit
+        EXTERN  _g_sdraw
+        EXTERN  _g_sxor
+        EXTERN  _g_at
+        EXTERN  _g_x
+        EXTERN  _g_y
+        EXTERN  _g_buf
+        EXTERN  _g_dith
+        EXTERN  _spr_gfx
+        EXTERN  _tile_gfx
+        EXTERN  _tile_anim
         EXTERN  _g_src
         EXTERN  _g_dst
         EXTERN  _g_w
@@ -52,6 +62,9 @@
         INCLUDE "text.inc"
         INCLUDE "main.inc"
         INCLUDE "menu.inc"
+        INCLUDE "room.inc"
+        INCLUDE "arena.inc"
+        INCLUDE "spr.inc"
         INCLUDE "boot.inc"
         INCLUDE "dw.inc"
         INCLUDE "net.inc"

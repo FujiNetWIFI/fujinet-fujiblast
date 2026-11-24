@@ -349,9 +349,7 @@ FAIL:   CALL    SCLOSE
 ; MSG: message MSGID on a clear screen (screens.c message: row 10 big, 13,
 ; 18): its two lines (the second the table's id for M_JOIN); then its time
 ; (1: none at all) or FIRE.
-MSG:    LD      D,0
-        LD      B,200
-        CALL    CLRLN
+MSG:    CALL    GBEGIN
         LD      A,(MSGID)       ; its first line
         LD      C,A
         LD      B,0
