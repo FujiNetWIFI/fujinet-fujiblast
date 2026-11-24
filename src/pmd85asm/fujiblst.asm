@@ -37,6 +37,7 @@
         EXTERN  _g_sdraw
         EXTERN  _g_sxor
         EXTERN  _g_at
+        EXTERN  _g_shift
         EXTERN  _g_x
         EXTERN  _g_y
         EXTERN  _g_buf

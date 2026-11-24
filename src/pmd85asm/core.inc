@@ -5,7 +5,8 @@
 ; polling it.
 
 ; ---- the start ----------------------------------------------------------------------
-_main:  CALL    _pmd_timer_init
+_main:  DI                      ; (spr.inc walks data with SP)
+        CALL    _pmd_timer_init
         CALL    GFXINIT
         LD      A,K_NONE
         LD      (EVKEY),A

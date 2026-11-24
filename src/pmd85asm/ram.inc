@@ -152,9 +152,12 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
                                 ;  rounds, host, seated, names, our seat
         VAR     TROSRC,2        ; TROPHIES: the trophy's art
 ; the bombers (spr.inc)
-        VAR     WST,16          ; wanted: on, x, y, frame (4 each)
-        VAR     SST,20          ; on the screen: the same, then the byte
-        VAR     SDST,8          ;  and where in video RAM
+        VAR     WST,16          ; wanted: on, x, y, frame (4 a bomber)
+        VAR     SST,32          ; on the screen: the same, its byte, where (8)
+        VAR     SVB,48*SEATS    ; the bytes each XORed (spr.inc)
+        VAR     SDART,2         ; SPRON: the frame's art
+        VAR     SAVSP,2         ; SBUILD, SXOR: the stack pointer
+        VAR     SXBUF,2
         VAR     LFX,1           ; LIFTIF's box: left, past its right,
         VAR     LFR,1
         VAR     LFY,1           ;  top, past its bottom
