@@ -43,10 +43,13 @@ CK9:    POP     HL
         RET
 
 ; ---- the frame ----------------------------------------------------------------------
-; FRAME: the next jiffy (the clock polled meanwhile), DT (jiffies since the
+; FRAME: the queued sound played (sound.inc), the next jiffy (the clock
+; polled meanwhile), DT (jiffies since the
 ; loop last came round, 1-8) and our clock, the controls; M turns the sound
-; off and on (not while a name is typed). Clobbers A, BC, DE, HL.
-FRAME:  LD      HL,(LASTF)
+; off and on (not while a name is typed; back on, a blip). Clobbers A, BC,
+; DE, HL.
+FRAME:  CALL    SNDTICK
+        LD      HL,(LASTF)
 FR1:    CALL    CLOCK
         LD      DE,(FRAMES)
         LD      A,E
@@ -83,7 +86,10 @@ FR4:    LD      (DT),A
         LD      A,(FLAGS)
         XOR     FL_MUTE
         LD      (FLAGS),A
-        RET
+        LD      A,NONE          ; (muted: what was queued not played)
+        LD      (SNDQ),A
+        LD      A,SND_SELECT    ; (queued only when on)
+        JP      SNDQUE
 
 ; ---- input --------------------------------------------------------------------------
 ; INPOLL: this frame's controls (pmdio.asm's pmd_kscan reads all 15
@@ -305,8 +311,8 @@ MK1:    RLCA
         POP     BC
         RET
 
-; SNDOFF: the jingle and the round's music off, nothing queued (beep.asm's
-; player comes with the sound). Clobbers A.
+; SNDOFF: nothing queued, the round's music off (sound.inc plays a sound
+; through, so there is nothing playing to stop). Clobbers A.
 SNDOFF: LD      A,NONE
         LD      (SNDQ),A
         XOR     A

@@ -26,6 +26,8 @@
         EXTERN  _pmd_kscan
         EXTERN  _pmd_dir
         EXTERN  _pmd_btn
+        EXTERN  _pmd_tone
+        EXTERN  _pmd_noise
         EXTERN  _g_glyph
         EXTERN  _g_glyph2
         EXTERN  _g_blit
@@ -72,3 +74,4 @@
         INCLUDE "boot.inc"
         INCLUDE "dw.inc"
         INCLUDE "net.inc"
+        INCLUDE "sound.inc"
