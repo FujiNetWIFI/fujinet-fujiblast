@@ -122,11 +122,19 @@ WALLS:  DB      AR_BYTE-1,AR_LINE-4,28,4
 
 ; WALL: the wall's pattern (cell_gfx's, by line) on window line D.., byte
 ; E.., C bytes by B lines. Clobbers A, BC, DE, HL.
-WALL:   CALL    LINEAT
+WALL:   PUSH    BC              ; (for the colour)
+        PUSH    DE
+        LD      HL,_cell_gfx+CELL_WALL*8
+        LD      A,(CMODE)
+        OR      A
+        JR      Z,WL0
+        LD      HL,WALLC        ; (a colour mode's bricks)
+WL0:    LD      (WALLP),HL
+        CALL    LINEAT
 WL1:    PUSH    HL
         LD      A,D
         AND     7
-        LD      HL,_cell_gfx+CELL_WALL*8
+        LD      HL,(WALLP)
         ADD     A,L
         LD      L,A
         JR      NC,WL2
@@ -149,7 +157,14 @@ WL3:    LD      (HL),A
         CALL    pmd_tick
         DEC     B
         JR      NZ,WL1
-        RET
+        POP     DE
+        POP     BC
+        LD      A,(CMODE)
+        OR      A
+        RET     Z
+        CALL    LINEAT
+        LD      A,C_MAG
+        JP      COLBOX
 
 ; FILLB: B bytes of A from HL. Clobbers B, HL.
 FILLB:  LD      (HL),A
@@ -378,7 +393,8 @@ DT1:    LD      B,0
         LD      D,A
         POP     HL
 ; BLIT16: the art at HL (2 bytes by 16 lines) at window line D, byte E,
-; any bomber there lifted first. Clobbers A, BC, DE, HL.
+; any bomber there lifted first; in a colour mode coloured as the tile TSRC
+; last gave (TCODE). Clobbers A, BC, DE, HL.
 BLIT16: PUSH    HL
         PUSH    DE
         LD      B,E
@@ -388,17 +404,43 @@ BLIT16: PUSH    HL
         POP     DE
         CALL    LINEAT
         LD      (_g_dst),HL
+        LD      (BDST),HL
         POP     HL
         LD      (_g_src),HL
         LD      A,2
         LD      (_g_w),A
         LD      A,16
         LD      (_g_h),A
-        JP      _g_blit
+        LD      A,(CMODE)
+        OR      A
+        JP      Z,_g_blit
+        LD      A,(TCODE)       ; a colour mode: TSRC's tile in its colours,
+        ADD     A,A             ;  its top 4 lines', the rest's, as it goes
+        LD      E,A
+        LD      D,0
+        LD      HL,TCOL
+        ADD     HL,DE
+        LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        PUSH    DE
+        LD      HL,(BDST)
+        LD      A,E
+        CALL    CATSET
+        LD      B,4
+        CALL    CBL
+        POP     DE
+        LD      A,D
+        CALL    CATSET
+        LD      B,12
+        CALL    CBL
+        JP      pmd_tick
 
-; TSRC: HL = the art of tile code A: its frame (tile_anim) the fuses' phase
-; for a bomb or dud, 2 for a power, else 0. Clobbers A, DE.
-TSRC:   LD      E,A
+; TSRC: HL = the art of tile code A (a colour mode's COLTILE; TCODE = A):
+; its frame (tile_anim) the fuses' phase for a bomb or dud, 2 for a power,
+; else 0. Clobbers A, DE.
+TSRC:   LD      (TCODE),A
+        LD      E,A
         LD      D,0
         CP      T_BOMB
         JR      Z,TS1
@@ -428,7 +470,11 @@ TS3:    LD      A,E             ; tile_anim[code][f]
         ADD     HL,HL
         ADD     HL,HL
         LD      DE,_tile_gfx
-        ADD     HL,DE
+        LD      A,(CMODE)
+        OR      A
+        JR      Z,TS4
+        LD      DE,COLTILE      ; (a colour mode's art)
+TS4:    ADD     HL,DE
         RET
 
 ; TROW: tile A's row (C) and column (A). Preserves B, DE, HL.
@@ -709,7 +755,16 @@ HD1:    LD      B,0
         LD      (HL),A
         PUSH    BC
         LD      HL,HUDSTT
+        LD      A,(CMODE)
+        OR      A
+        JR      Z,HD1A
+        LD      HL,HUDSTC
+HD1A:   ADD     HL,BC
+        PUSH    HL              ; (A again: the character)
+        LD      HL,HUDB
         ADD     HL,BC
+        LD      A,(HL)
+        POP     HL
         LD      B,A             ; (the character)
         LD      A,C
         ADD     A,A
@@ -732,6 +787,11 @@ HUDSTT: DB      ST_FULL,ST_FULL,ST_FULL,ST_FULL         ; each column's style
         DB      ST_FULL,ST_FULL,ST_FULL,ST_FULL         ;  (the clock)
         DB      ST_INV,ST_INV,ST_INV,ST_INV
         DB      ST_HINV,ST_HINV,ST_HINV,ST_HINV
+HUDSTC: DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT         ; a colour mode's: the
+        DB      STC_YEL,STC_YEL,STC_YEL,STC_YEL         ;  seats' colours, plain
+        DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT
+        DB      STC_CYN,STC_CYN,STC_CYN,STC_CYN
+        DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN
 
 ; DIGIT: A = A's last digit, a character.
 DIGIT:  SUB     10

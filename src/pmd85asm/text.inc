@@ -3,15 +3,35 @@
 ; doubled: 2 bytes); a style each (ST_*: full or half bright, inverse).
 ; gfxa.asm draws them (g_glyph, g_glyph2).
 
-; STYLE: g_attr and g_inv for style C. Clobbers A.
+; STYLE: g_attr and g_inv for style C; in a colour mode no attribute (the
+; character drawn in its colour: TXC, GLY1/GLY2 in colour.inc), the
+; colour bits' (STC_*) or full white, half yellow. Clobbers A.
 STYLE:  LD      A,C
-        AND     0C0H
-        LD      (_g_attr),A
-        LD      A,C
         AND     1
         JR      Z,STY1
         LD      A,3FH
 STY1:   LD      (_g_inv),A
+        LD      A,(CMODE)
+        OR      A
+        JR      NZ,STY2
+        LD      A,C
+        AND     0C0H
+        LD      (_g_attr),A
+        RET
+STY2:   XOR     A
+        LD      (_g_attr),A
+        LD      A,C
+        AND     0EH
+        JR      Z,STY3
+        RRCA
+        DEC     A
+        JR      STY4
+STY3:   LD      A,C
+        AND     40H
+        LD      A,C_WHT
+        JR      Z,STY4
+        LD      A,C_YEL
+STY4:   LD      (TXC),A
         RET
 
 ; GLYPH: g_src = character A's glyph (lower case as capitals, controls as
@@ -52,7 +72,7 @@ TA1:    LD      A,(HL)
         CALL    GLYPH
         CALL    LINEAT
         LD      (_g_dst),HL
-        CALL    _g_glyph        ; (gfxa.asm's clobber everything)
+        CALL    GLY1            ; (they clobber everything)
         POP     BC
         POP     DE
         POP     HL
@@ -75,7 +95,7 @@ BA1:    LD      A,(HL)
         CALL    GLYPH
         CALL    LINEAT
         LD      (_g_dst),HL
-        CALL    _g_glyph2
+        CALL    GLY2
         POP     BC
         POP     DE
         POP     HL
@@ -96,9 +116,9 @@ CHARAT: PUSH    AF
         LD      A,B
         OR      A
         JR      Z,CH1
-        CALL    _g_glyph2
+        CALL    GLY2
         JR      CH2
-CH1:    CALL    _g_glyph
+CH1:    CALL    GLY1
 CH2:    POP     BC
         POP     DE
         RET

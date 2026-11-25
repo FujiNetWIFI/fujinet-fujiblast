@@ -76,3 +76,5 @@
         INCLUDE "dw.inc"
         INCLUDE "net.inc"
         INCLUDE "sound.inc"
+        INCLUDE "colour.inc"
+        INCLUDE "colart.inc"

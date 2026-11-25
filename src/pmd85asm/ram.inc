@@ -156,10 +156,19 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
 ; the bombers (spr.inc)
         VAR     WST,16          ; wanted: on, x, y, frame (4 a bomber)
         VAR     SST,32          ; on the screen: the same, its byte, where (8)
-        VAR     SVB,48*SEATS    ; the bytes each XORed (spr.inc)
+        VAR     SVB,54*SEATS    ; the bytes each XORed (spr.inc)
         VAR     SDART,2         ; SPRON: the frame's art
         VAR     SAVSP,2         ; SBUILD, SXOR: the stack pointer
         VAR     SXBUF,2
+        VAR     SXN,1           ;  SXOR18: the extra pair
+        VAR     CMODE,1         ; the colours (colour.inc): 0 mono, 1 ColorACE
+        VAR     TCODE,1         ; TSRC's tile, BLIT16's colour
+        VAR     BDST,2          ; BLIT16's place
+        VAR     TXC,1           ; STYLE's colour
+        VAR     CBE,1           ; CBL, GLY1/2: this line's attribute,
+        VAR     CBO,1           ;  the next's
+        VAR     GLYN,1          ; GLY2's lines
+        VAR     WALLP,2         ; WALL's pattern
         VAR     LFX,1           ; LIFTIF's box: left, past its right,
         VAR     LFR,1
         VAR     LFY,1           ;  top, past its bottom

@@ -8,6 +8,8 @@
 _main:  DI                      ; (spr.inc walks data with SP)
         CALL    _pmd_timer_init
         CALL    GATEOFF
+        XOR     A               ; mono (C on the title)
+        LD      (CMODE),A
         CALL    GFXINIT
         LD      A,K_NONE
         LD      (EVKEY),A

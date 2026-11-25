@@ -5,10 +5,17 @@
 ; its bomber at dot 12 beside its name.
 
 SEATST: DB      ST_FULL,ST_HALF,ST_INV,ST_HINV
+SEATSTC: DB     STC_WHT,STC_YEL,STC_CYN,STC_GRN ; a colour mode's: its colour, plain
 
 ; SEATSTY: A = seat A's style. Preserves BC, DE.
 SEATSTY: PUSH   HL
         LD      HL,SEATST
+        PUSH    AF
+        LD      A,(CMODE)
+        OR      A
+        JR      Z,SST0
+        LD      HL,SEATSTC
+SST0:   POP     AF
         ADD     A,L
         LD      L,A
         JR      NC,SST1
@@ -435,6 +442,7 @@ TR1:    LD      A,E
         CALL    _g_blit
         POP     DE
         POP     BC
+        CALL    TROCOL
         INC     E
         INC     E
         DEC     B

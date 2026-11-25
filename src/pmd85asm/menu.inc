@@ -4,8 +4,10 @@
 
 ; ---- the title ----------------------------------------------------------------------
 ; TITLE: the logo, FOR FUJINET, the four bombers walking along line 96,
-; PRESS FIRE, the tag line; FIRE (or EOL) goes on.
-TITLE:  CALL    GBEGIN
+; PRESS FIRE, the tag line, the colours (C changes them: mono, ColorACE);
+; FIRE (or EOL) goes on.
+TITLE:  SND     MUS_TITLE
+TITLE1: CALL    GBEGIN
         CALL    LOGO
         LD      HL,SFORFN
         LD      D,64
@@ -22,7 +24,15 @@ TITLE:  CALL    GBEGIN
         LD      B,0
         LD      C,ST_FULL
         CALL    CENTRE
-        SND     MUS_TITLE
+        LD      HL,SCMONO
+        LD      A,(CMODE)
+        OR      A
+        JR      Z,TI0
+        LD      HL,SCACE
+TI0:    LD      D,184
+        LD      B,0
+        LD      C,ST_HALF
+        CALL    CENTRE
         XOR     A
         LD      (T0),A          ; T0: the walk (Atari dots, 0-167), T1: jiffies
         LD      (T1),A          ;  to its next (one every other)
@@ -85,13 +95,22 @@ TI7:    INC     C
         OR      A
         JR      NZ,TI9
         LD      A,(EVKEY)
-        CP      K_ENT
+        CP      'C'             ; C: the other colours, the title again
+        JR      NZ,TI8
+        LD      A,(CMODE)
+        XOR     1
+        LD      (CMODE),A
+        SND     SND_SELECT
+        JP      TITLE1
+TI8:    CP      K_ENT
         JR      NZ,TI1
 TI9:    JP      SNDOFF
 
 SFORFN: DB      "FOR FUJINET",0
 SPRESS: DB      "PRESS FIRE",0
 STAG:   DB      "BOMBS AND BLASTS FOR 2-4",0
+SCMONO: DB      "C: MONO",0
+SCACE:  DB      "C: COLORACE",0
 
 ; LOGO: the logo at window line 24, centred (src/pmd85/gfx.c gfx_logo): each
 ; of its LOGO_LINES lines one of logo_rows (logo_line says which).

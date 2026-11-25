@@ -39,19 +39,20 @@ SSTN:   LD      HL,SST
         ADD     A,A
         JR      SN1
 
-; SVN: HL = bomber C's kept bytes (SVB + 48C). Clobbers A, DE.
+; SVN: HL = bomber C's kept bytes (SVB + 54C: 16 lines of 3, and in a
+; colour mode a line above and below them). Clobbers A, DE.
 SVN:    LD      A,C
-        ADD     A,A
-        ADD     A,C
-        ADD     A,A
-        ADD     A,A
-        ADD     A,A
         ADD     A,A
         LD      L,A
         LD      H,0
-        LD      DE,SVB
+        LD      DE,SVNT
         ADD     HL,DE
+        LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        EX      DE,HL
         RET
+SVNT:   DW      SVB,SVB+54,SVB+108,SVB+162
 
 ; SPRAT: bomber C wanted at window dot E, line D, frame B. Clobbers A, HL.
 SPRAT:  CALL    WSTN
@@ -104,8 +105,15 @@ LIFT:   CALL    SSTN
         CALL    SVN
         EX      DE,HL
         POP     HL
-        CALL    SXOR
-        POP     DE
+        LD      A,(CMODE)       ; a colour mode: its box, a line more each way
+        OR      A
+        JR      Z,LF1
+        LD      BC,-64
+        ADD     HL,BC
+        CALL    SXOR18
+        JR      LF2
+LF1:    CALL    SXOR
+LF2:    POP     DE
         POP     BC
         RET
 
@@ -120,6 +128,7 @@ LIFTIF: PUSH    BC
         LD      A,D
         LD      (LFY),A
         ADD     A,E
+        INC     A               ; (a colour mode's box: a line more each way)
         LD      (LFB),A         ; and its bottom
         LD      C,0
 LI1:    CALL    SSTN
@@ -133,7 +142,7 @@ LI1:    CALL    SSTN
         LD      A,(HL)
         CP      B
         JR      NC,LI9
-        ADD     A,16            ;  and its bottom below the top
+        ADD     A,17            ;  and its bottom below the top
         LD      B,A
         LD      A,(LFY)
         CP      B
@@ -242,6 +251,9 @@ SPRON:  INC     HL
         INC     HL
         LD      A,(_g_dst+1)
         LD      (HL),A
+        LD      A,(CMODE)
+        OR      A
+        JP      NZ,SPRONC
         LD      E,3FH           ; the lines' dots: all, or 2 and 3 checkered,
         LD      D,0             ;  flipping every line from the first's parity
         LD      A,C
@@ -283,6 +295,75 @@ SPM1:   LD      A,E
         POP     DE
         LD      HL,(_g_dst)
         CALL    SXOR
+        POP     BC
+        RET
+
+; SPRONC: SPRON's colour-mode half: solid, in the seat's colour (SEATC) on
+; every byte of its box, which is a line more each way (the line above and
+; below: the attribute alone, so a line pair is never half its own). The
+; box's line above is 0 unless the bomber's first line is odd (the pair's
+; second), the line below likewise. Preserves C.
+SPRONC: PUSH    BC
+        LD      B,0
+        LD      HL,SEATC
+        ADD     HL,BC
+        LD      A,(HL)
+        ADD     A,A
+        LD      C,A
+        LD      HL,CPAIR
+        ADD     HL,BC
+        LD      E,(HL)          ; E: the even lines' attribute
+        INC     HL
+        LD      D,(HL)          ; D: the odd lines'
+        LD      A,(_g_dst)
+        AND     40H
+        JR      NZ,SPO1
+        LD      A,E             ; its first line even: the lines past it 0
+        LD      B,D
+        LD      DE,0
+        JR      SPO2
+SPO1:   LD      A,D             ; odd: the one above even (E), below odd (D)
+        LD      B,E
+SPO2:   LD      (SCA0A+1),A
+        LD      (SCA0B+1),A
+        LD      (SCA0C+1),A
+        LD      A,B
+        LD      (SCA1A+1),A
+        LD      (SCA1B+1),A
+        LD      (SCA1C+1),A
+        POP     BC
+        PUSH    BC
+        PUSH    DE
+        CALL    SVN             ; HL: its kept bytes
+        POP     DE
+        LD      (HL),E          ; the line above
+        INC     HL
+        LD      (HL),E
+        INC     HL
+        LD      (HL),E
+        INC     HL
+        PUSH    HL
+        LD      BC,48
+        ADD     HL,BC
+        LD      (HL),D          ; the line below
+        INC     HL
+        LD      (HL),D
+        INC     HL
+        LD      (HL),D
+        POP     DE              ; DE: the 16 lines'
+        LD      A,(_g_shift)
+        ADD     A,A
+        ADD     A,TBLPG
+        LD      HL,(SDART)
+        CALL    SBUILDC
+        POP     BC
+        PUSH    BC
+        CALL    SVN
+        EX      DE,HL
+        LD      HL,(_g_dst)
+        LD      BC,-64
+        ADD     HL,BC
+        CALL    SXOR18
         POP     BC
         RET
 
@@ -343,9 +424,94 @@ SBEND:  CP      0
         LD      SP,HL
         RET
 
+; SBLINEC: a line of SBUILDC: SBLINE's dots, all of them, every byte
+; given the attribute (at).
+SBLINEC MACRO   at0,at1,at2
+        POP     DE
+        LD      L,E
+        LD      A,(HL)
+at0:    OR      0
+        LD      (BC),A
+        INC     BC
+        INC     H
+        LD      E,(HL)
+        DEC     H
+        LD      L,D
+        LD      A,(HL)
+        OR      E
+at1:    OR      0
+        LD      (BC),A
+        INC     BC
+        INC     H
+        LD      A,(HL)
+        DEC     H
+at2:    OR      0
+        LD      (BC),A
+        INC     BC
+        ENDM
+
+; SBUILDC: SBUILD in a colour mode: the attributes as SPRONC patched them,
+; the first line's, the second's. Clobbers A, BC, DE, HL.
+SBUILDC: LD     B,D
+        LD      C,E
+        EX      DE,HL
+        LD      HL,0
+        ADD     HL,SP
+        LD      (SAVSP),HL
+        EX      DE,HL
+        LD      SP,HL
+        LD      H,A
+        LD      A,C
+        ADD     A,48
+        LD      (SCEND+1),A
+SBC1:   SBLINEC SCA0A,SCA0B,SCA0C
+        SBLINEC SCA1A,SCA1B,SCA1C
+        LD      A,C
+SCEND:  CP      0
+        JP      NZ,SBC1
+        LD      HL,(SAVSP)
+        LD      SP,HL
+        RET
+
+; SXPAIR: two lines of SXOR: six bytes, three POPs.
+SXPAIR  MACRO
+        POP     BC
+        LD      A,C
+        XOR     (HL)
+        LD      (HL),A
+        INC     L
+        LD      A,B
+        XOR     (HL)
+        LD      (HL),A
+        INC     L
+        POP     BC
+        LD      A,C
+        XOR     (HL)
+        LD      (HL),A
+        ADD     HL,DE
+        LD      A,B
+        XOR     (HL)
+        LD      (HL),A
+        INC     L
+        POP     BC
+        LD      A,C
+        XOR     (HL)
+        LD      (HL),A
+        INC     L
+        LD      A,B
+        XOR     (HL)
+        LD      (HL),A
+        ADD     HL,DE
+        ENDM
+
 ; SXOR: the 48 kept bytes at DE XORed into video RAM at HL (3 a line, 16
-; lines): a bomber on, or off again. Clobbers A, BC, DE, HL.
-SXOR:   EX      DE,HL
+; lines): a bomber on, or off again. SXOR18: 54 bytes, 18 lines (a colour
+; mode's box). Clobbers A, BC, DE, HL.
+SXOR18: LD      A,1
+        JR      SX0
+SXOR:   XOR     A
+SX0:    LD      (SXN),A
+        EX      DE,HL
         LD      (SXBUF),HL
         LD      HL,0
         ADD     HL,SP
@@ -354,34 +520,13 @@ SXOR:   EX      DE,HL
         LD      SP,HL
         EX      DE,HL
         LD      DE,62           ; (a line's third byte to the next's first)
-        REPT    8               ; two lines: six bytes, three POPs
-        POP     BC
-        LD      A,C
-        XOR     (HL)
-        LD      (HL),A
-        INC     L
-        LD      A,B
-        XOR     (HL)
-        LD      (HL),A
-        INC     L
-        POP     BC
-        LD      A,C
-        XOR     (HL)
-        LD      (HL),A
-        ADD     HL,DE
-        LD      A,B
-        XOR     (HL)
-        LD      (HL),A
-        INC     L
-        POP     BC
-        LD      A,C
-        XOR     (HL)
-        LD      (HL),A
-        INC     L
-        LD      A,B
-        XOR     (HL)
-        LD      (HL),A
-        ADD     HL,DE
+        LD      A,(SXN)
+        OR      A
+        JP      Z,SX1
+        SXPAIR
+SX1:
+        REPT    8
+        SXPAIR
         ENDR
         LD      HL,(SAVSP)
         LD      SP,HL
