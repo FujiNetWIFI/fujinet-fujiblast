@@ -17,9 +17,10 @@ yellow are lit, and the rest are dithered (per tile: TILE_DOTS).
   cell_gfx    the arena's wall and the side panel's: 8 lines of a byte
   logo_rows   the logo's different lines, 27 bytes each; logo_line, which
               of them each of its 24 lines is
-  spr_gfx     the bombers (the CGA's, 16 pixels squeezed to 12: of four
-              pixels the middle two are one, the one that matters most), a
-              frame 16 lines of d0, d1, the lit dots (gfxa.asm XORs them on:
+  spr_gfx     the bombers (gfx/pmd85/sprites.png: 12x16 cells in
+              artlayout's SPRITES order, drawn from gfx/sprites.png's 8x16
+              with the middle two columns doubled, the visor dark with eyes
+              in it; edited by hand), a frame 16 lines of d0, d1, the lit dots (gfxa.asm XORs them on:
               the visor is dark because the floor is), each 6 dots v stored
               as its place in a page of video RAM's hidden columns,
               (v >> 4) * 64 + 48 + (v & 15): gfxa.asm shifts them to the dot
@@ -72,10 +73,6 @@ POWERUPS = ("fire", "bombup", "speed", "kick", "glove")
 # of two Atari pixels, the one the middle dot takes (the higher)
 ROLE_PRIO = {".": 0, "k": 1, "o": 2, "y": 3, "w": 4}
 
-# the CGA sprites' roles: eyes, body, trim, visor; lit: all but the visor
-CGA_ROLE = {(0, 0, 0): "e", (255, 255, 255): "#", (255, 85, 85): "t", (85, 255, 255): "v"}
-SPR_PRIO = {"e": 3, "v": 2, "t": 1, "#": 0}
-SPR_LIT = {"e": 1, "#": 1, "t": 1, "v": 0}
 
 
 def role_of(p):
@@ -162,20 +159,13 @@ def logo():
 
 
 def sprites():
-    img = Image(os.path.join(ROOT, "gfx", "cga", "sprites.png"))
+    """gfx/pmd85/sprites.png: 12x16 cells, an opaque pixel a lit dot."""
+    img = Image(os.path.join(ROOT, "gfx", "pmd85", "sprites.png"))
     out = []
     for i in range(len(SPRITES)):
         data = []
         for y in range(16):
-            px = []
-            for x in range(16):
-                p = img.getpixel((i * 16 + x, y))
-                px.append(CGA_ROLE[p[:3]] if p[3] >= 128 else None)
-            row = []
-            for g in range(0, 16, 4):
-                mid = [p for p in px[g + 1:g + 3] if p]
-                row += [px[g], max(mid, key=lambda r: SPR_PRIO[r]) if mid else None, px[g + 3]]
-            d = pack([p is not None and SPR_LIT[p] for p in row])
+            d = pack([img.getpixel((i * 12 + x, y))[3] >= 128 for x in range(12)])
             data += [hidden_place(v) for v in d]
         out.append(data)
     return out

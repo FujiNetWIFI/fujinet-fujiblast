@@ -46,8 +46,9 @@ The screens say ESC and FIRE as on the other ports.
 - **Screen** (`src/pmd85/gfx.c`, `gfxa.asm`). The game's 40×25 character
   layout is a window of 40 bytes by 200 lines in the middle of the screen: the
   Atari's column is a byte (6 dots). The art is the Atari's widened by half
-  (two pixels make three dots), and the bombers are the CGA's squeezed from 16
-  pixels to 12 (`tools/mkgfx_pmd85.py`). Tiles are blitted. The bombers are
+  (two pixels make three dots), and the bombers are drawn for it
+  (`gfx/pmd85/sprites.png`: 12×16, from the generic 8×16 ones with the middle
+  widened, a dark visor with eyes; `tools/mkgfx_pmd85.py`). Tiles are blitted. The bombers are
   XORed on, and each one's XORed bytes are kept so it can come off by itself
   (a tile drawn under one takes off only that one); over something lit a
   bomber shows inverted. The seats are full and half

@@ -609,7 +609,7 @@ pmd85/r2r-post::
 gen-pmd85: gen/config.h gen/pmd85/gfxdata.c
 
 gen/pmd85/gfxdata.c gen/pmd85/gfxcodes.h&: tools/mkgfx_pmd85.py tools/artlayout.py tools/png.py gfx/tiles.png gfx/glyphs.png \
-                                          gfx/logo.png gfx/cga/sprites.png gfx/pmd85/font.txt
+                                          gfx/logo.png gfx/pmd85/sprites.png gfx/pmd85/font.txt
 	@mkdir -p gen/pmd85
 	$(PYTHON) tools/mkgfx_pmd85.py gen/pmd85
 
