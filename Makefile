@@ -489,7 +489,8 @@ ifneq ($(filter h89-cpm h89-hdos,$(PLATFORM)),)
   LIBS += -Lbuild/fnlib-h89 -lfujinet-h89
 endif
 H89_CFLAGS = -compiler=sdcc -SO3 -D__H89__ -DMOVE_EVERY=6 -DPLAT_SEATS_WHEN_DRAWN -DTOWARD_STEP=UNIT -DPLAT_MAP_NEXT -DPLAT_COMMIT_SPAN \
-             -DQUIT_HINT='"\"ESC: QUIT\""' \
+             -DQUIT_HINT='"\"ESC: QUIT\""' -DTXT_PRESS='"\"PRESS SPACE\""' -DTXT_START='"\"PRESS SPACE TO START\""' \
+             -DTXT_PICK='"\"ARROWS: CHOOSE  SPACE: JOIN  ESC: BACK\""' \
              -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN RETURN\""'
 ifeq ($(H89_RIG_KEYS),1)
   H89_CFLAGS += -DH89_RIG_KEYS

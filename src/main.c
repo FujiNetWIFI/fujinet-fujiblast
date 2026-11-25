@@ -147,8 +147,8 @@ int main(void)
     }
     for (;;) {
         if (!srv_table[0] && !table_list()) {
-#ifdef __AMIGA__
-            title();
+#if defined(__AMIGA__) || defined(__H89__)
+            title();                    /* (the H89's: ESC quits there) */
 #endif
             continue;
         }

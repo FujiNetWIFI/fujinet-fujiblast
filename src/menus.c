@@ -39,6 +39,12 @@ uint8_t table_list(void)
 #ifndef KEY_END_NAME
 #define KEY_END_NAME "RETURN"   /* (the PC's key says ENTER) */
 #endif
+#ifndef TXT_PRESS
+#define TXT_PRESS "PRESS FIRE"  /* (the H89's button is SPACE) */
+#endif
+#ifndef TXT_PICK
+#define TXT_PICK "STICK: CHOOSE    FIRE: JOIN"
+#endif
 
 void title(void)
 {
@@ -55,7 +61,7 @@ redraw:
     centre(17, "PRESS FIRE TO START", 0, 40);
     centre(19, "PRESS F1 TO SETUP", 0, 40);
 #else
-    centre(18, "PRESS FIRE", 0, 40);
+    centre(18, TXT_PRESS, 0, 40);
 #endif
     centre(21, TAGLINE, 0, 40);
 #ifdef QUIT_HINT
@@ -201,7 +207,7 @@ uint8_t table_list(void)
         phase_name(b + 24, t[22]);
         gfx_text(5 + i * 2, 0, b, 0);
     }
-    centre(22, "STICK: CHOOSE    FIRE: JOIN", 0, 40);
+    centre(22, TXT_PICK, 0, 40);
 #ifdef __AMIGA__
     centre(24, "ESC: TITLE", 0, 40);
 #endif
@@ -220,6 +226,12 @@ uint8_t table_list(void)
         if (ev_key == 'M') snd_toggle_mute();
 #else
         tick();
+#endif
+#ifdef __H89__
+        if (ev_key == KEY_ESC) {
+            net_close();
+            return 0;                   /* back to the title, where ESC quits */
+        }
 #endif
         net_poll();
         if (pressed(IN_UP) && sel) {

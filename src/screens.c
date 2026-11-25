@@ -12,6 +12,12 @@
 #include "plat.h"
 #include "sound.h"
 
+#ifndef TXT_PRESS
+#define TXT_PRESS "PRESS FIRE"  /* (the H89's button is SPACE) */
+#endif
+#ifndef TXT_START
+#define TXT_START "PRESS FIRE TO START"
+#endif
 #ifndef HOST_COL
 #define HOST_COL 14             /* where a seat's "HOST" goes (a BIG row's column) */
 #endif
@@ -63,7 +69,7 @@ void message(const char *a, const char *b, uint8_t frames)
     centre(10, a, 0, 20);
     centre(13, b, 0, 40);
     if (!frames)
-        centre(18, "PRESS FIRE", 0, 40);
+        centre(18, TXT_PRESS, 0, 40);
     gfx_show();
     for (;;) {
         tick();
@@ -133,7 +139,7 @@ void wait_state(void)
     else if (n < 2)
         centre(22, "WAITING FOR PLAYERS", 0, 40);
     else
-        centre(22, "PRESS FIRE TO START", 1, 40);
+        centre(22, TXT_START, 1, 40);
 #ifdef __AMIGA__
     wait_sound_hint();
 #else
