@@ -91,6 +91,7 @@ FR4:    LD      (DT),A
         XOR     FL_MUTE
         LD      (FLAGS),A
         CALL    SNDOFF          ; (muted: what was queued not played)
+        CALL    SAVEPF          ; (kept)
         LD      A,SND_SELECT    ; (queued only when on)
         JP      SNDQUE
 

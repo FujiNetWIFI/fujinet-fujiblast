@@ -4,6 +4,9 @@
 ; p_boot.inc), transcribed; fujinet-lib does the keys and the open and
 ; close (fnlib.c's fb_* calls: HL the argument, L the answer).
 ;
+; FujiBlast's own key (fnlib.c: 80H up is creator 8080H, app 1) keeps the
+; preferences, as Battleship keeps its (PREFS: AKPREF).
+;
 ; Key 0 is the player's name, key 0x10 FujiBlast's server
 ; ("tcp://host:port/?table=id"). We keep only the table's id (SRVTBL) and
 ; FL_ROOM (the key holds our server); the open reads the key again and
@@ -13,6 +16,16 @@
 
 AKNAME  EQU     0
 AKROOM  EQU     10H
+AKPREF  EQU     80H             ; creator 8080H, app 1, key 0
+
+; the preferences' record, PF_LEN bytes: the colours (Battleship's
+; colorMode: 1 mono, 2 RGBM, 3 ColorACE; 0, no key: mono), the sound off
+; (1), the rest 0 (spare)
+PF_COL  EQU     0
+PF_MUTE EQU     1
+PF_LEN  EQU     8
+PFC_MONO EQU    1
+PFC_ACE EQU     3
 
 ; ---- test_check, then the keys -------------------------------------------------
 ; BOOT: a rig pokes TESTHK[0] = 5AH (scene in [2], its argument in [3])
@@ -48,7 +61,8 @@ AKREAD: LD      L,B
 
 ; AKLOAD: MYNAME = key 0, letters and digits up to 8, upper-cased (NUL
 ; padded); SRVTBL and FL_ROOM from key 0x10 (appkey_load).
-AKLOAD: LD      HL,MYNAME       ; (MYNAME, then SRVTBL: ram.inc)
+AKLOAD: CALL    PFLOAD
+        LD      HL,MYNAME       ; (MYNAME, then SRVTBL: ram.inc)
         LD      B,NAME_LEN+TABLE_LEN+2
 AKL0:   LD      (HL),0
         INC     HL
@@ -106,6 +120,47 @@ AKL7:   LD      A,(SRVTBL)
         OR      FL_ROOM
         LD      (FLAGS),A
         RET
+
+; PFLOAD: CMODE and FL_MUTE from the preferences' key, if there is one.
+PFLOAD: LD      B,AKPREF
+        CALL    AKREAD
+        RET     Z
+        LD      A,(_fb_akbuf+PF_COL)
+        SUB     PFC_ACE         ; ColorACE: 1, else mono
+        LD      A,0
+        JR      NZ,PFL1
+        INC     A
+PFL1:   LD      (CMODE),A
+        LD      A,(_fb_akbuf+PF_MUTE)
+        OR      A
+        RET     Z
+        LD      A,(FLAGS)
+        OR      FL_MUTE
+        LD      (FLAGS),A
+        RET
+
+; SAVEPF: the preferences' key = CMODE and FL_MUTE (not in a test scene).
+SAVEPF: LD      A,(FLAGS)
+        AND     FL_TEST
+        RET     NZ
+        LD      HL,_fb_akbuf
+        LD      B,PF_LEN
+SPF1:   LD      (HL),0
+        INC     HL
+        DJNZ    SPF1
+        LD      A,(CMODE)       ; 0 mono, 1 ColorACE
+        OR      A
+        LD      A,PFC_MONO
+        JR      Z,SPF2
+        LD      A,PFC_ACE
+SPF2:   LD      (_fb_akbuf+PF_COL),A
+        LD      A,(FLAGS)
+        AND     FL_MUTE
+        JR      Z,SPF3
+        LD      A,1
+SPF3:   LD      (_fb_akbuf+PF_MUTE),A
+        LD      HL,AKPREF*256+PF_LEN
+        JP      _fb_akwrite
 
 ; UPALNUM: A upper-cased if a letter; 0 (Z) if not a letter or a digit.
 UPALNUM: CP     'a'

@@ -100,6 +100,7 @@ TI7:    INC     C
         LD      A,(CMODE)
         XOR     1
         LD      (CMODE),A
+        CALL    SAVEPF          ; (kept)
         SND     SND_SELECT
         JP      TITLE1
 TI8:    CP      K_ENT
