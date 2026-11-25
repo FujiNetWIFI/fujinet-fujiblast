@@ -225,6 +225,7 @@ SPRON:  INC     HL
         LD      (_g_y),A
         INC     HL
         LD      A,(HL)          ; the frame's art: _spr_gfx + 32 frame
+        LD      (SDFRM),A
         PUSH    HL
         PUSH    BC
         LD      L,A
@@ -302,8 +303,49 @@ SPM1:   LD      A,E
 ; every byte of its box, which is a line more each way (the line above and
 ; below: the attribute alone, so a line pair is never half its own). The
 ; box's line above is 0 unless the bomber's first line is odd (the pair's
-; second), the line below likewise. Preserves C.
-SPRONC: PUSH    BC
+; second), the line below likewise. Only the byte columns the frame's dots
+; reach at its shift (SPREXT) are given it: up or down a tile column a
+; bomber is 2 bytes, and its box's third is the next tile's. Preserves C.
+SPRONC: PUSH    BC              ; SCMSK: the columns (bits 0-2) it reaches
+        LD      A,(SDFRM)
+        ADD     A,A
+        LD      E,A
+        LD      D,0
+        LD      HL,SPREXT
+        ADD     HL,DE
+        LD      A,(_g_shift)
+        LD      B,A
+        LD      A,(HL)
+        ADD     A,B
+        LD      C,A             ; C: its first dot in the box
+        INC     HL
+        LD      A,(HL)
+        ADD     A,B
+        LD      B,A             ; B: its last
+        LD      E,0
+        LD      A,C
+        CP      6
+        JR      NC,SPM2
+        LD      E,1
+SPM2:   LD      A,C
+        CP      12
+        JR      NC,SPM3
+        LD      A,B
+        CP      6
+        JR      C,SPM3
+        LD      A,E
+        OR      2
+        LD      E,A
+SPM3:   LD      A,B
+        CP      12
+        JR      C,SPM4
+        LD      A,E
+        OR      4
+        LD      E,A
+SPM4:   LD      A,E
+        LD      (SCMSK),A
+        POP     BC
+        PUSH    BC
         LD      B,0
         LD      HL,SEATC
         ADD     HL,BC
@@ -324,32 +366,49 @@ SPRONC: PUSH    BC
         JR      SPO2
 SPO1:   LD      A,D             ; odd: the one above even (E), below odd (D)
         LD      B,E
-SPO2:   LD      (SCA0A+1),A
-        LD      (SCA0B+1),A
-        LD      (SCA0C+1),A
+SPO2:   LD      C,A             ; C, B: the first line's, the second's
+        LD      A,(SCMSK)       ; a column it doesn't reach: 0
+        AND     1
+        JR      NZ,SPO3
+        LD      (SCA0A+1),A
+        LD      (SCA1A+1),A
+        JR      SPO4
+SPO3:   LD      A,C
+        LD      (SCA0A+1),A
         LD      A,B
         LD      (SCA1A+1),A
+SPO4:   LD      A,(SCMSK)
+        AND     2
+        JR      NZ,SPO5
+        LD      (SCA0B+1),A
         LD      (SCA1B+1),A
+        JR      SPO6
+SPO5:   LD      A,C
+        LD      (SCA0B+1),A
+        LD      A,B
+        LD      (SCA1B+1),A
+SPO6:   LD      A,(SCMSK)
+        AND     4
+        JR      NZ,SPO7
+        LD      (SCA0C+1),A
         LD      (SCA1C+1),A
-        POP     BC
+        JR      SPO8
+SPO7:   LD      A,C
+        LD      (SCA0C+1),A
+        LD      A,B
+        LD      (SCA1C+1),A
+SPO8:   POP     BC
         PUSH    BC
         PUSH    DE
         CALL    SVN             ; HL: its kept bytes
         POP     DE
-        LD      (HL),E          ; the line above
-        INC     HL
-        LD      (HL),E
-        INC     HL
-        LD      (HL),E
-        INC     HL
+        LD      C,E             ; the line above
+        CALL    SPXL
         PUSH    HL
         LD      BC,48
         ADD     HL,BC
-        LD      (HL),D          ; the line below
-        INC     HL
-        LD      (HL),D
-        INC     HL
-        LD      (HL),D
+        LD      C,D             ; the line below
+        CALL    SPXL
         POP     DE              ; DE: the 16 lines'
         LD      A,(_g_shift)
         ADD     A,A
@@ -365,6 +424,22 @@ SPO2:   LD      (SCA0A+1),A
         ADD     HL,BC
         CALL    SXOR18
         POP     BC
+        RET
+
+; SPXL: a box's extra line at HL: attribute C on the columns SCMSK has, 0
+; elsewhere; HL past it. Clobbers A, B.
+SPXL:   LD      A,(SCMSK)
+        LD      B,A
+        CALL    SPXB
+        CALL    SPXB
+SPXB:   LD      A,B
+        RRCA
+        LD      B,A
+        LD      A,C
+        JR      C,SPXB1
+        XOR     A
+SPXB1:  LD      (HL),A
+        INC     HL
         RET
 
 ; SBLINE: a line of SBUILD (SP at its art: the places of d0, d1; H the low

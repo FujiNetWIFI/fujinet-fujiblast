@@ -158,6 +158,8 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     SST,32          ; on the screen: the same, its byte, where (8)
         VAR     SVB,54*SEATS    ; the bytes each XORed (spr.inc)
         VAR     SDART,2         ; SPRON: the frame's art
+        VAR     SDFRM,1         ;  the frame
+        VAR     SCMSK,1         ;  the byte columns its dots reach (colour)
         VAR     SAVSP,2         ; SBUILD, SXOR: the stack pointer
         VAR     SXBUF,2
         VAR     SXN,1           ;  SXOR18: the extra pair
