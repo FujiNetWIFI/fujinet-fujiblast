@@ -342,9 +342,11 @@ astrocade-rig:
 
 # ---- Tesla PMD 85 in 8080 assembly (in progress) --------------------------------
 # The Astrocade's client transcribed to 8080 on the C client's PMD 85 layer:
-# src/pmd85asm/build.sh, zcc +pmd85 (r2r/pmd85asm/fujiblst.ptp). Needs
-# fujinet-lib fetched by `make pmd85` first. SERVER= as for the others.
+# src/pmd85asm/build.sh, zcc +pmd85 (r2r/pmd85asm/fujiblst.ptp), with the
+# C client's fujinet-lib (fetched into _cache here, as `make pmd85` does).
+# SERVER= as for the others.
 pmd85asm:
+	@PLATFORM=pmd85 CACHE_DIR=_cache mekkogx/fnlib.py $(FUJINET_LIB) >/dev/null
 	$(if $(SERVER),DEFSRV=$(SERVER)) bash src/pmd85asm/build.sh
 
 # ---- Fairchild Channel F (the FujiNet cartridge) -------------------------------

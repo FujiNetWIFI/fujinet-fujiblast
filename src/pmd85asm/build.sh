@@ -11,7 +11,7 @@
 # the C client's PMD 85 asm (src/pmd85: the clock, the keyboard and Becker
 # port, the drawing core, the beeper), its art (gen/pmd85/gfxdata.c, made by
 # `make gen-pmd85`) and fujinet-lib 5.1.0 for the PMD 85 (the socket's open
-# and close, the appkeys, through fnlib.c's fastcalls; `make pmd85` fetches
+# and close, the appkeys, through fnlib.c's fastcalls; `make pmd85asm` fetches
 # it into _cache).
 #
 # `make pmd85asm SERVER=host:port` rewrites gen/server like every target;
@@ -26,7 +26,7 @@ mkdir -p "$OUT" "$R2R"
 OUT="$(cd "$OUT" && pwd)"
 
 make -s -C "$ROOT" gen-pmd85 >/dev/null
-[ -f "$FNLIB/fujinet-pmd85-5.1.0.lib" ] || { echo "build.sh: no fujinet-lib in $FNLIB (make pmd85 fetches it)" >&2; exit 1; }
+[ -f "$FNLIB/fujinet-pmd85-5.1.0.lib" ] || { echo "build.sh: no fujinet-lib in $FNLIB (make pmd85asm fetches it)" >&2; exit 1; }
 
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/src/proto.h" "$OUT/proto.inc"
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/gen/pmd85/gfxcodes.h" "$OUT/artequ.inc"
