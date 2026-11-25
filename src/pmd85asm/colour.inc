@@ -54,12 +54,13 @@ TCOL:   DB      C_GRN,C_GRN     ; floor
         DB      C_YEL,C_YEL     ; trophy
 
 ; the seats' colours (bombers, names)
-SEATC:  DB      C_WHT,C_YEL,C_CYN,C_GRN
+SEATC:  DB      C_WHT,C_YEL,C_MAG,C_GRN
 
 ; a text style in a colour (bits 1-3: the colour + 1; mono ignores them)
 STC_WHT EQU     (C_WHT+1)*2
 STC_YEL EQU     (C_YEL+1)*2
 STC_CYN EQU     (C_CYN+1)*2
+STC_MAG EQU     (C_MAG+1)*2
 STC_GRN EQU     (C_GRN+1)*2
 
 ; COLBOX: colour A on B lines of C bytes from video RAM HL: every byte's

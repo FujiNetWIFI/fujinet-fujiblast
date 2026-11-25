@@ -12,7 +12,7 @@
 ; The decoder marks the tiles its patches change (MAPD); a state redraws
 ; them (DIRTY), with our bomb shown before the server has it (PEND).
 ; DRAWN keeps what each tile shows, so the bombs and duds are found when
-; their fuses turn (ANIM, every 16 jiffies). A bomb in flight (a mover) is
+; their fuses turn (ANIM, every 8 jiffies). A bomb in flight (a mover) is
 ; drawn at half-tile steps on top of the tiles, which are marked to be
 ; redrawn when it moves on.
 
@@ -163,7 +163,7 @@ WL3:    LD      (HL),A
         OR      A
         RET     Z
         CALL    LINEAT
-        LD      A,C_MAG
+        LD      A,C_BLU
         JP      COLBOX
 
 ; FILLB: B bytes of A from HL. Clobbers B, HL.
@@ -186,9 +186,8 @@ PLREC:  LD      A,C
         ADD     HL,DE
         RET
 
-; PHASEOF: A = the fuses' phase at frame A (its bits 4-5).
+; PHASEOF: A = the fuses' phase at frame A (its bits 3-4: every 8 jiffies).
 PHASEOF: RRCA
-        RRCA
         RRCA
         RRCA
         AND     3
@@ -334,31 +333,31 @@ DI4:    INC     HL
         JR      C,DI1
         RET
 
-; ANIM: the fuses' next phase (every 16 jiffies): each bomb and dud again.
+; ANIM: the fuses' next phase (every 8 jiffies): each bomb and dud again.
 ANIM:   LD      A,(FRML)
         CALL    PHASEOF
         LD      HL,APHASE
         CP      (HL)
         RET     Z
         LD      (HL),A
-        LD      C,0
-AN1:    LD      B,0
-        LD      HL,DRAWN
-        ADD     HL,BC
-        LD      A,(HL)
-        CP      T_BOMB
-        JR      Z,AN2
-        CP      T_DUD
-        JR      NZ,AN3
-AN2:    PUSH    BC
+        LD      HL,DRAWN        ; HL: the tile's DRAWN, C: the tile, B: left
+        LD      BC,TILES*256
+AN1:    LD      A,(HL)          ; a bomb or a dud (T_BOMB, T_DUD = T_BOMB+1)
+        SUB     T_BOMB
+        CP      2
+        JR      C,AN2
+AN3:    INC     HL
+        INC     C
+        DEC     B
+        JR      NZ,AN1
+        RET
+AN2:    PUSH    HL
+        PUSH    BC
         LD      A,C
         CALL    DRTILE
         POP     BC
-AN3:    INC     C
-        LD      A,C
-        CP      TILES
-        JR      NZ,AN1
-        RET
+        POP     HL
+        JR      AN3
 
 ; DRTILE: tile A (0-142) as it shows: the map's, or our bomb (PEND) not
 ; yet in it. Clobbers A, BC, DE, HL.
@@ -790,7 +789,7 @@ HUDSTT: DB      ST_FULL,ST_FULL,ST_FULL,ST_FULL         ; each column's style
 HUDSTC: DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT         ; a colour mode's: the
         DB      STC_YEL,STC_YEL,STC_YEL,STC_YEL         ;  seats' colours, plain
         DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT
-        DB      STC_CYN,STC_CYN,STC_CYN,STC_CYN
+        DB      STC_MAG,STC_MAG,STC_MAG,STC_MAG
         DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN
 
 ; DIGIT: A = A's last digit, a character.

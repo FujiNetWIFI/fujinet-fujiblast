@@ -7,7 +7,8 @@ bytes a frame, the same frames by tile_anim; WALLC is the border's 8 lines):
 
   bricks      11-dot bricks in 4-line courses, the joints inside the block
   burning     the courses as noise
-  bomb        a round body under the mono frame's fuse (lines 0-3)
+  bomb        a round body under the mono frame's fuse (lines 0-3), big or
+              small as the mono frame's (the tick)
   blast       noise across the corridor, two frames each
   powers      the icon alone: the dotted background (lone dots) off, both
               frames the first's (no flashing box)
@@ -55,7 +56,7 @@ def dots(f):
 
 
 def brick(x, y):
-    return y % 4 != 3 and x % 12 != (2 if (y // 4) % 2 == 0 else 8)
+    return y % 4 != 3 and x % 12 != (1 if (y // 4) % 2 == 0 else 7)
 
 
 rnd = random.Random(1983)
@@ -66,16 +67,21 @@ def noise(inside, dens):
 
 
 def bomb(f):
-    fuse = {(x, y) for (x, y) in dots(f) if y < 4}
-    shine = {(3, 6), (2, 7), (2, 8)}
+    """the fuse as the mono frame's; the body big or small as its (it ticks)"""
+    d = dots(f)
+    fuse = {(x, y) for (x, y) in d if y < 4}
+    if any(y == 4 for (x, y) in d):
+        cy, rx, ry, shine = 10, 5.6, 6.0, {(3, 6), (2, 7), (2, 8)}
+    else:
+        cy, rx, ry, shine = 9.5, 4.7, 4.6, {(3, 7), (2, 8)}
 
     def lit(x, y):
         if y < 4:
             return (x, y) in fuse
         if (x, y) in shine:
             return False
-        dy = (y + 0.5 - 10) / 6.0
-        return abs(dy) < 1 and abs(x + 0.5 - 5.5) <= 5.6 * math.sqrt(1 - dy * dy)
+        dy = (y + 0.5 - cy) / ry
+        return abs(dy) < 1 and abs(x + 0.5 - 5.5) <= rx * math.sqrt(1 - dy * dy)
     return art(lit)
 
 
@@ -112,7 +118,7 @@ for t in range(T_FIRE, T_GLOVE + 1):
     for f in frames(t):
         col[f] = icon
 
-wall = [sum(1 << k for k in range(6) if y % 4 != 3 and (k + 3 * ((y // 4) % 2)) % 6 != 5)
+wall = [sum(1 << k for k in range(6) if y % 4 != 3 and (k + 3 * ((y // 4) % 2)) % 6 != 4)
         for y in range(8)]
 
 spr = arr('spr_gfx')
