@@ -277,6 +277,31 @@ func TestKick(t *testing.T) {
 	}
 }
 
+// A kicked bomb set off while it slides goes off where it is (once: the
+// empty mover slots after it are not it).
+func TestKickedBombBlown(t *testing.T) {
+	g := started(t)
+	place(g, 1, 12, 10)
+	place(g, 0, 0, 0)
+	g.Act(0, proto.ActDrop, tl(0, 0), 0)
+	g.P[0].Kick = true
+	place(g, 0, 1, 0)
+	g.Act(0, proto.ActBump, tl(0, 0), proto.DirDown)
+	if g.movers[0] == nil || g.movers[1] != nil {
+		t.Fatal("no slide in slot 0")
+	}
+	g.Advance(3 * unit / SlideSpeed)
+	b := g.movers[0].b
+	g.queue = append(g.queue, b)
+	g.explode()
+	if g.movers[0] != nil || b.mv != nil {
+		t.Fatal("still sliding")
+	}
+	if g.Map[tl(0, 3)] != proto.TFlameC {
+		t.Fatalf("no blast at 0,3: %v", g.Map[tl(0, 3)])
+	}
+}
+
 func TestThrow(t *testing.T) {
 	g := started(t)
 	place(g, 1, 12, 10)

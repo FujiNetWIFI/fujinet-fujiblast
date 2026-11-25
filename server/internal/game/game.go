@@ -685,7 +685,10 @@ func (g *Game) explode() {
 			}
 			for i, m := range g.movers {
 				if m == b.mv {
+					// (once: land clears b.mv, which an empty slot
+					// after it would match)
 					g.land(i, CentreTile(m.x, m.y))
+					break
 				}
 			}
 		}
