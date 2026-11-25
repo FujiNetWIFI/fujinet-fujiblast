@@ -333,18 +333,30 @@ DI4:    INC     HL
         JR      C,DI1
         RET
 
-; ANIM: the fuses' next phase (every 8 jiffies): each bomb and dud again.
+; ANIM: the fuses' next phase (every 8 jiffies): each bomb and dud again;
+; in a colour mode, when the phase turns even, each power too (its box
+; blinks: TSRC).
 ANIM:   LD      A,(FRML)
         CALL    PHASEOF
         LD      HL,APHASE
         CP      (HL)
         RET     Z
         LD      (HL),A
-        LD      HL,DRAWN        ; HL: the tile's DRAWN, C: the tile, B: left
+        LD      E,0             ; E: the powers to redraw (5, or 0: none)
+        AND     1
+        JR      NZ,AN0
+        LD      A,(CMODE)
+        OR      A
+        JR      Z,AN0
+        LD      E,T_GLOVE-T_FIRE+1
+AN0:    LD      HL,DRAWN        ; HL: the tile's DRAWN, C: the tile, B: left
         LD      BC,TILES*256
 AN1:    LD      A,(HL)          ; a bomb or a dud (T_BOMB, T_DUD = T_BOMB+1)
         SUB     T_BOMB
         CP      2
+        JR      C,AN2
+        SUB     T_FIRE-T_BOMB   ; a power (T_FIRE-T_GLOVE)
+        CP      E
         JR      C,AN2
 AN3:    INC     HL
         INC     C
@@ -353,8 +365,10 @@ AN3:    INC     HL
         RET
 AN2:    PUSH    HL
         PUSH    BC
+        PUSH    DE
         LD      A,C
         CALL    DRTILE
+        POP     DE
         POP     BC
         POP     HL
         JR      AN3
@@ -436,8 +450,13 @@ BLIT16: PUSH    HL
         JP      pmd_tick
 
 ; TSRC: HL = the art of tile code A (a colour mode's COLTILE; TCODE = A):
-; its frame (tile_anim) the fuses' phase for a bomb or dud, 2 for a power,
-; else 0. Clobbers A, DE.
+; its frame (tile_anim) the fuses' phase for a bomb or dud; for a power 2
+; (boxed), but in a colour mode the phase (the box blinks: 0-1 bare);
+; else 0. TSRCP: a power, boxed (the panel). Clobbers A, DE.
+TSRCP:  LD      (TCODE),A
+        LD      E,A
+        LD      D,2
+        JR      TS3
 TSRC:   LD      (TCODE),A
         LD      E,A
         LD      D,0
@@ -453,6 +472,9 @@ TS2:    CP      T_FIRE
         CP      T_GLOVE+1
         JR      NC,TS3
         LD      D,2
+        LD      A,(CMODE)
+        OR      A
+        JR      NZ,TS1
 TS3:    LD      A,E             ; tile_anim[code][f]
         ADD     A,A
         ADD     A,A
@@ -906,7 +928,7 @@ GS1:    PUSH    DE
         PUSH    BC
         LD      A,C
         ADD     A,T_FIRE
-        CALL    TSRC
+        CALL    TSRCP
         POP     BC
         POP     DE
         PUSH    DE
