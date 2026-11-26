@@ -32,10 +32,11 @@ SEND    MACRO
 
 ; The free tones: PC0 lets the video counter's ~1 kHz through to the
 ; speaker, PC1 its ~4 kHz (wired-OR with PC2). Set, they sound with no CPU
-; at all, so the blips that come in play (the countdown, a pickup, the
-; menus' select) are these: a gated sound (GATED, then steps of the tones
-; on, G1K/G4K, for so many jiffies) is started and left; SNDTICK steps it
-; by DT, at the pass's rate (a jiffy's step lasts a pass at least).
+; at all, so the blips that come in play (a pickup, the menus' select)
+; are these (the countdown's beeps are the CPU's: their pitch counts more):
+; a gated sound (GATED, then steps of the tones on, G1K/G4K, for so many
+; jiffies) is started and left; SNDTICK steps it by DT, at the pass's rate
+; (a jiffy's step lasts a pass at least).
 G1K     EQU     1
 G4K     EQU     2
 GATED   MACRO
@@ -169,12 +170,10 @@ S_DIE:  TONE    300,12
         TONE    200,12
         TONE    120,12
         SEND
-S_BEEP: GATED                   ; (880 Hz 15 ms)
-        GATE    G1K,1
-        DB      0
-S_GO:   GATED                   ; (1320 Hz 30 ms)
-        GATE    G4K,2
-        DB      0
+S_BEEP: TONE    880,15          ; the countdown: the CPU's beeps (the user's
+        SEND                    ;  pick over the free tones)
+S_GO:   TONE    1320,30
+        SEND
 S_SEL:  GATED                   ; (1000 Hz 5 ms)
         GATE    G1K,1
         DB      0
