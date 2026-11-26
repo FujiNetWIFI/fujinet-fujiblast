@@ -125,8 +125,8 @@ TI8:    CP      'S'             ; S: off, the beeper, the MIF 85, off again
         LD      A,(HL)
         AND     FL_MUTE
         JR      Z,TS8B
-        LD      A,(HL)          ; off: the beeper
-        AND     0FFH-FL_MUTE
+        LD      A,(HL)          ; off: the beeper (and the music on again)
+        AND     0FFH-FL_MUTE-FL_NOLP
         LD      (HL),A
         XOR     A
         JR      TS8D

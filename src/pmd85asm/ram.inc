@@ -165,10 +165,12 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     SXN,1           ;  SXOR18: the extra pair
         VAR     MIFOK,1         ; a MIF 85 answered (saa.inc MIFDET)
         VAR     SDEV,1          ; the sound on: 0 the beeper, 1 the MIF 85
-        VAR     SAAV,6          ; saa.inc: the voices (next note, jiffies left)
+        VAR     SAAV,5*6        ; saa.inc: the voices (NVOICE of VSZ)
         VAR     SAALF,1         ;  FRAMES when they last stepped
-        VAR     SAAOCT,1        ;  register 16 (channel 0, 1's octaves) as set,
-        VAR     SAAFEN,1        ;  20 (the tones on), 21 (the noises on)
+        VAR     MUSON,1         ;  the round's music going
+        VAR     SAAOCT,3        ;  registers 16-18 (the octaves) as set, 22
+        VAR     SAANZ,1         ;  (the noise rates), 20 (the tones on), 21
+        VAR     SAAFEN,1        ;  (the noises on): in this order (SAAINIT)
         VAR     SAANEN,1
         VAR     SNOCT,1         ;  the note being set: octave, offset, loudness
         VAR     SNOFS,1

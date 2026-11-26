@@ -37,7 +37,7 @@ the map after every build; it is about 0.5K under.
 | EOL | end a name, choose |
 | K0 | ESC: leave the room |
 | DEL | rub out |
-| M | sound off and on |
+| M | sound off and on (asm client on a MIF 85: music off, all off, on) |
 
 The screens say ESC and FIRE as on the other ports.
 
@@ -80,7 +80,12 @@ The screens say ESC and FIRE as on the other ports.
   with S on the title (off, beeper, MIF 85; kept in its preferences appkey),
   the Adam's and MSX's notes (`src/tms9918/tunes.h`, by
   `tools/pmd85/mksaa.py`) stepped a jiffy at a time, so nothing waits on a
-  sound (`saa.inc`).
+  sound (`saa.inc`). In a round it plays the music too (`music/play.txt`,
+  by `tools/pmd85/mkmus_pmd85.py`: the bass, the drums and the chatter on
+  channels 2-4, beside the jingles' 0 and the effects' 1); there M turns
+  the music off first, then all the sound, then both on again. The bass is
+  an octave up (the SMS's is two) with a pluck, 15 then 12; `make pmd85asm
+  MIF_OCTAVES=0 MIF_BASS="15 13"` tries another.
 
 ## Timing
 

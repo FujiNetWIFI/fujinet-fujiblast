@@ -6,7 +6,7 @@ The effects and jingles of the Adam's SN76489 and the MSX's AY-3-8910
 0-15, NOISE(c) its rate in bits 0-1), as notes for the SAA1099
 (src/pmd85asm/saa.inc), 4 bytes each:
 
-  frames      60 Hz jiffies (0: the end)
+  frames      60 Hz jiffies (0: the end, the whole record 0)
   octave      0-7; bit 7 a noise note, its rate (0-2) in bits 0-1
   offset      the tone's 0-255: f = (15625 << octave) / (511 - offset)
   amplitude   left in bits 0-3, right in bits 4-7 (15 - attenuation)
@@ -14,7 +14,10 @@ The effects and jingles of the Adam's SN76489 and the MSX's AY-3-8910
 SAATAB lists them in SNDTAB's order (src/pmd85asm/sound.inc): the effects
 (tunes.h fx), then the jingles (mus).
 """
-import re, sys
+import os, re, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import saa  # noqa: E402
 
 src, out = sys.argv[1], sys.argv[2]
 s = open(src).read()
@@ -66,19 +69,6 @@ def table(name):
 order = table('fx') + table('mus')
 
 
-def tone(d):
-    """divisor d -> (octave, offset): the nearest SAA1099 pitch"""
-    hz = 111861 / d
-    best = None
-    for o in range(8):
-        n = round(511 - (15625 << o) / hz)
-        if 0 <= n <= 255:
-            err = abs((15625 << o) / (511 - n) - hz)
-            if best is None or err < best[0]:
-                best = (err, o, n)
-    return best[1], best[2]
-
-
 def note(d, f, a):
     amp = 15 - a
     amp |= amp << 4
@@ -86,7 +76,7 @@ def note(d, f, a):
         return (f, 0x80 | min(d & 3, 2), 0, amp)
     if d == 0:
         return (f, 0, 0, 0)
-    o, n = tone(d)
+    o, n = saa.tone(111861 / d)
     return (f, o, n, amp)
 
 
@@ -98,4 +88,4 @@ with open(out, 'w') as o:
         o.write('SA_%s:\n' % n)
         for d, f, a in arrays[n]:
             o.write('        DB      %d,%03XH,%03XH,%03XH\n' % note(d, f, a))
-        o.write('        DB      0\n')
+        o.write('        DB      0,0,0,0\n')

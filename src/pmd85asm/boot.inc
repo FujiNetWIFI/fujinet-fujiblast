@@ -20,7 +20,8 @@ AKPREF  EQU     80H             ; creator 8080H, app 1, key 0
 
 ; the preferences' record, PF_LEN bytes: the colours (Battleship's
 ; colorMode: 1 mono, 2 RGBM, 3 ColorACE; 0, no key: mono), the sound off
-; (1), its device (1: the MIF 85, if one answers), the rest 0 (spare)
+; (1; 2: the round's music only, on the MIF 85), its device (1: the MIF 85,
+; if one answers), the rest 0 (spare)
 PF_COL  EQU     0
 PF_MUTE EQU     1
 PF_DEV  EQU     2               ; the sound's device (SDEV: 0 beeper, 1 MIF 85)
@@ -137,10 +138,14 @@ PFL1:   LD      (CMODE),A
         AND     (HL)
         LD      (SDEV),A
         LD      A,(_fb_akbuf+PF_MUTE)
-        OR      A
-        RET     Z
-        LD      A,(FLAGS)
-        OR      FL_MUTE
+        LD      B,FL_MUTE
+        CP      1
+        JR      Z,PFL2
+        LD      B,FL_NOLP
+        CP      2
+        RET     NZ
+PFL2:   LD      A,(FLAGS)
+        OR      B
         LD      (FLAGS),A
         RET
 
@@ -159,10 +164,16 @@ SPF1:   LD      (HL),0
         JR      Z,SPF2
         LD      A,PFC_ACE
 SPF2:   LD      (_fb_akbuf+PF_COL),A
-        LD      A,(FLAGS)
+        LD      A,(FLAGS)       ; the sound: 1 off, 2 the music off, 0 on
+        LD      B,A
         AND     FL_MUTE
-        JR      Z,SPF3
         LD      A,1
+        JR      NZ,SPF3
+        LD      A,B
+        AND     FL_NOLP
+        LD      A,2
+        JR      NZ,SPF3
+        XOR     A
 SPF3:   LD      (_fb_akbuf+PF_MUTE),A
         LD      A,(SDEV)
         LD      (_fb_akbuf+PF_DEV),A

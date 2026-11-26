@@ -52,7 +52,8 @@ CK9:    POP     HL
 ; FRAME: the queued sound played (sound.inc), the next jiffy (the clock
 ; polled meanwhile), DT (jiffies since the
 ; loop last came round, 1-8) and our clock, the controls; M turns the sound
-; off and on (not while a name is typed; back on, a blip). Clobbers A, BC,
+; off and on, on the MIF 85 the round's music off first (not while a name
+; is typed; back on, a blip). Clobbers A, BC,
 ; DE, HL.
 FRAME:  CALL    SNDTICK
         LD      HL,(LASTF)
@@ -89,10 +90,30 @@ FR4:    LD      (DT),A
         RET     NZ
         LD      A,K_NONE        ; (never the game's)
         LD      (EVKEY),A
+        LD      A,(SDEV)        ; the beeper: off and on; the MIF 85: on, the
+        OR      A               ;  music off (FL_NOLP), all off, on
         LD      A,(FLAGS)
-        XOR     FL_MUTE
-        LD      (FLAGS),A
+        JR      Z,MU3
+        LD      B,A
+        AND     FL_MUTE+FL_NOLP
+        LD      A,B
+        JR      NZ,MU1
+        OR      FL_NOLP         ; on: the music off
+        JR      MU4
+MU1:    AND     FL_MUTE
+        LD      A,B
+        JR      NZ,MU2
+        XOR     FL_NOLP+FL_MUTE ; the music off: all off
+        JR      MU4
+MU2:    AND     0FFH-FL_MUTE-FL_NOLP    ; off: on
+        JR      MU4
+MU3:    XOR     FL_MUTE
+MU4:    LD      (FLAGS),A
+        LD      A,(SNDLP)       ; (the round's music still asked: SAAMUS
+        PUSH    AF              ;  starts it again when it is on)
         CALL    SNDOFF          ; (muted: what was queued not played)
+        POP     AF
+        LD      (SNDLP),A
         CALL    SAAMUTE         ; (and the MIF 85's voices quiet)
         CALL    SAVEPF          ; (kept)
         LD      A,SND_SELECT    ; (queued only when on)

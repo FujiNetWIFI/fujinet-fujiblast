@@ -78,5 +78,6 @@
         INCLUDE "sound.inc"
         INCLUDE "saa.inc"
         INCLUDE "saadata.inc"
+        INCLUDE "mifmus.inc"
         INCLUDE "colour.inc"
         INCLUDE "colart.inc"
