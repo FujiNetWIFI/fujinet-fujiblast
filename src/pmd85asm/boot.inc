@@ -20,9 +20,10 @@ AKPREF  EQU     80H             ; creator 8080H, app 1, key 0
 
 ; the preferences' record, PF_LEN bytes: the colours (Battleship's
 ; colorMode: 1 mono, 2 RGBM, 3 ColorACE; 0, no key: mono), the sound off
-; (1), the rest 0 (spare)
+; (1), its device (1: the MIF 85, if one answers), the rest 0 (spare)
 PF_COL  EQU     0
 PF_MUTE EQU     1
+PF_DEV  EQU     2               ; the sound's device (SDEV: 0 beeper, 1 MIF 85)
 PF_LEN  EQU     8
 PFC_MONO EQU    1
 PFC_ACE EQU     3
@@ -121,7 +122,7 @@ AKL7:   LD      A,(SRVTBL)
         LD      (FLAGS),A
         RET
 
-; PFLOAD: CMODE and FL_MUTE from the preferences' key, if there is one.
+; PFLOAD: CMODE, FL_MUTE and SDEV from the preferences' key, if there is one.
 PFLOAD: LD      B,AKPREF
         CALL    AKREAD
         RET     Z
@@ -131,6 +132,10 @@ PFLOAD: LD      B,AKPREF
         JR      NZ,PFL1
         INC     A
 PFL1:   LD      (CMODE),A
+        LD      A,(_fb_akbuf+PF_DEV)    ; the MIF 85, if it is there
+        LD      HL,MIFOK
+        AND     (HL)
+        LD      (SDEV),A
         LD      A,(_fb_akbuf+PF_MUTE)
         OR      A
         RET     Z
@@ -139,7 +144,7 @@ PFL1:   LD      (CMODE),A
         LD      (FLAGS),A
         RET
 
-; SAVEPF: the preferences' key = CMODE and FL_MUTE (not in a test scene).
+; SAVEPF: the preferences' key = CMODE, FL_MUTE and SDEV (not in a test scene).
 SAVEPF: LD      A,(FLAGS)
         AND     FL_TEST
         RET     NZ
@@ -159,6 +164,8 @@ SPF2:   LD      (_fb_akbuf+PF_COL),A
         JR      Z,SPF3
         LD      A,1
 SPF3:   LD      (_fb_akbuf+PF_MUTE),A
+        LD      A,(SDEV)
+        LD      (_fb_akbuf+PF_DEV),A
         LD      HL,AKPREF*256+PF_LEN
         JP      _fb_akwrite
 

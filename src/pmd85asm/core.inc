@@ -8,8 +8,10 @@
 _main:  DI                      ; (spr.inc walks data with SP)
         CALL    _pmd_timer_init
         CALL    GATEOFF
-        XOR     A               ; mono (C on the title)
+        XOR     A               ; mono (C on the title), the beeper (S)
         LD      (CMODE),A
+        LD      (SDEV),A
+        CALL    MIFDET          ; (a MIF 85: MIFOK)
         CALL    GFXINIT
         LD      A,K_NONE
         LD      (EVKEY),A
@@ -91,6 +93,7 @@ FR4:    LD      (DT),A
         XOR     FL_MUTE
         LD      (FLAGS),A
         CALL    SNDOFF          ; (muted: what was queued not played)
+        CALL    SAAMUTE         ; (and the MIF 85's voices quiet)
         CALL    SAVEPF          ; (kept)
         LD      A,SND_SELECT    ; (queued only when on)
         JP      SNDQUE
@@ -316,12 +319,16 @@ MK1:    RLCA
         RET
 
 ; SNDOFF: nothing queued, the free tones and the round's music off (a
-; beeper sound plays through, so there is nothing else to stop). Clobbers A.
+; beeper sound plays through, so there is nothing else to stop); on the
+; MIF 85 the effect playing stopped (a jingle plays out). Clobbers A.
 SNDOFF: LD      A,NONE
         LD      (SNDQ),A
         XOR     A
         LD      (SNDLP),A
-        JP      GATEOFF
+        LD      A,(SDEV)
+        OR      A
+        JP      Z,GATEOFF
+        JP      SAAFXOFF
 
 ; SNDQUE: sound or jingle A (none while muted): played at the next SNDTICK.
 ; Clobbers A.

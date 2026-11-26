@@ -74,7 +74,13 @@ The screens say ESC and FIRE as on the other ports.
 - **Sound** (`sound.c`, `beep.asm` from the Fuji Battleship port). The beeper
   holds the CPU while it plays: in the arena the effects are blips of a few
   ms, and the jingles play on the title, the countdown and the results. There
-  is no music in play.
+  is no music in play. The asm client (`src/pmd85asm`) also plays on a
+  MIF 85 (an SAA1099 on the application connector, ports ECh-EFh): found at
+  the start by its timer interrupt (the only time interrupts are on), chosen
+  with S on the title (off, beeper, MIF 85; kept in its preferences appkey),
+  the Adam's and MSX's notes (`src/tms9918/tunes.h`, by
+  `tools/pmd85/mksaa.py`) stepped a jiffy at a time, so nothing waits on a
+  sound (`saa.inc`).
 
 ## Timing
 

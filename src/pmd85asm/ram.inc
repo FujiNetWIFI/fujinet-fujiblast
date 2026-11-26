@@ -163,6 +163,16 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     SAVSP,2         ; SBUILD, SXOR: the stack pointer
         VAR     SXBUF,2
         VAR     SXN,1           ;  SXOR18: the extra pair
+        VAR     MIFOK,1         ; a MIF 85 answered (saa.inc MIFDET)
+        VAR     SDEV,1          ; the sound on: 0 the beeper, 1 the MIF 85
+        VAR     SAAV,6          ; saa.inc: the voices (next note, jiffies left)
+        VAR     SAALF,1         ;  FRAMES when they last stepped
+        VAR     SAAOCT,1        ;  register 16 (channel 0, 1's octaves) as set,
+        VAR     SAAFEN,1        ;  20 (the tones on), 21 (the noises on)
+        VAR     SAANEN,1
+        VAR     SNOCT,1         ;  the note being set: octave, offset, loudness
+        VAR     SNOFS,1
+        VAR     SNAMP,1
         VAR     CMODE,1         ; the colours (colour.inc): 0 mono, 1 ColorACE
         VAR     TCODE,1         ; TSRC's tile, BLIT16's colour
         VAR     BDST,2          ; BLIT16's place

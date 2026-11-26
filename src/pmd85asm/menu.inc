@@ -4,8 +4,9 @@
 
 ; ---- the title ----------------------------------------------------------------------
 ; TITLE: the logo, FOR FUJINET, the four bombers walking along line 96,
-; PRESS FIRE, the tag line, the colours (C changes them: mono, ColorACE);
-; FIRE (or EOL) goes on.
+; PRESS FIRE, the tag line, the colours (C changes them: mono, ColorACE),
+; the sound (S: off, the beeper, the MIF 85 if one answered); FIRE (or EOL)
+; goes on.
 TITLE:  SND     MUS_TITLE
 TITLE1: CALL    GBEGIN
         CALL    LOGO
@@ -30,6 +31,19 @@ TITLE1: CALL    GBEGIN
         JR      Z,TI0
         LD      HL,SCACE
 TI0:    LD      D,184
+        LD      B,0
+        LD      C,ST_HALF
+        CALL    CENTRE
+        LD      HL,SSOFF        ; the sound
+        LD      A,(FLAGS)
+        AND     FL_MUTE
+        JR      NZ,TI0A
+        LD      HL,SSBEEP
+        LD      A,(SDEV)
+        OR      A
+        JR      Z,TI0A
+        LD      HL,SSMIF
+TI0A:   LD      D,192
         LD      B,0
         LD      C,ST_HALF
         CALL    CENTRE
@@ -103,7 +117,34 @@ TI7:    INC     C
         CALL    SAVEPF          ; (kept)
         SND     SND_SELECT
         JP      TITLE1
-TI8:    CP      K_ENT
+TI8:    CP      'S'             ; S: off, the beeper, the MIF 85, off again
+        JR      NZ,TI8A
+        CALL    SNDOFF
+        CALL    SAASTOP
+        LD      HL,FLAGS
+        LD      A,(HL)
+        AND     FL_MUTE
+        JR      Z,TS8B
+        LD      A,(HL)          ; off: the beeper
+        AND     0FFH-FL_MUTE
+        LD      (HL),A
+        XOR     A
+        JR      TS8D
+TS8B:   LD      A,(SDEV)        ; the beeper: the MIF 85 (if it answered), or off
+        OR      A
+        JR      NZ,TS8C
+        LD      A,(MIFOK)
+        OR      A
+        JR      NZ,TS8D
+TS8C:   LD      A,(HL)          ; off
+        OR      FL_MUTE
+        LD      (HL),A
+        XOR     A
+TS8D:   LD      (SDEV),A
+        CALL    SAVEPF          ; (kept)
+        SND     SND_SELECT      ; (none when off)
+        JP      TITLE1
+TI8A:   CP      K_ENT
         JR      NZ,TI1
 TI9:    JP      SNDOFF
 
@@ -112,6 +153,9 @@ SPRESS: DB      "PRESS FIRE",0
 STAG:   DB      "BOMBS AND BLASTS FOR 2-4",0
 SCMONO: DB      "C: MONO",0
 SCACE:  DB      "C: COLORACE",0
+SSOFF:  DB      "S: SOUND OFF",0
+SSBEEP: DB      "S: SOUND BEEPER",0
+SSMIF:  DB      "S: SOUND MIF 85",0
 
 ; LOGO: the logo at window line 24, centred (src/pmd85/gfx.c gfx_logo): each
 ; of its LOGO_LINES lines one of logo_rows (logo_line says which).

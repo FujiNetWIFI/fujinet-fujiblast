@@ -92,9 +92,12 @@ GTK2:   LD      A,(HL)          ; the next step: the tones, the jiffies
         RET
 
 ; SNDTICK: the gated sound stepped, then the queued sound (SNDQ) started:
-; a gated one left going, the others played through. Clobbers A, BC, DE,
-; HL.
-SNDTICK: CALL   GATETK
+; a gated one left going, the others played through. On the MIF 85
+; (SDEV) saa.inc's SAASND instead. Clobbers A, BC, DE, HL.
+SNDTICK: LD     A,(SDEV)
+        OR      A
+        JP      NZ,SAASND
+        CALL    GATETK
         LD      A,(SNDQ)
         CP      NONE
         RET     Z
