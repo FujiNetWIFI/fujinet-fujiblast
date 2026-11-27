@@ -9,7 +9,7 @@
 ; goes on.
 TITLE:  SND     MUS_TITLE
 TITLE1: CALL    GBEGIN
-        CALL    LOGO
+TITLE2: CALL    LOGO
         LD      HL,SFORFN
         LD      D,64
         LD      B,1
@@ -37,19 +37,7 @@ TI0:    LD      D,184
         LD      B,0
         LD      C,ST_HALF
         CALL    CENTRE
-        LD      HL,SSOFF        ; the sound
-        LD      A,(FLAGS)
-        AND     FL_MUTE
-        JR      NZ,TI0A
-        LD      HL,SSBEEP
-        LD      A,(SDEV)
-        OR      A
-        JR      Z,TI0A
-        LD      HL,SSMIF
-TI0A:   LD      D,192
-        LD      B,0
-        LD      C,ST_HALF
-        CALL    CENTRE
+        CALL    TISND
         XOR     A
         LD      (T0),A          ; T0: the walk (Atari dots, 0-167), T1: jiffies
         LD      (T1),A          ;  to its next (one every other)
@@ -122,7 +110,13 @@ TIC1:   LD      (CMODE),A
         CALL    CSET
         CALL    SAVEPF          ; (kept)
         SND     SND_SELECT
-        JP      TITLE1
+        LD      D,94            ; all drawn again in the new colours, over
+        LD      B,20            ;  what was: only the bombers' lines and
+        CALL    GBAND           ;  the C line (its text's length) cleared
+        LD      D,184
+        LD      B,8
+        CALL    CLRLN
+        JP      TITLE2
 TI8:    CP      'S'             ; S: off, the beeper, the MIF 85, off again
         JR      NZ,TI8A
         CALL    SNDOFF
@@ -149,10 +143,30 @@ TS8C:   LD      A,(HL)          ; off
 TS8D:   LD      (SDEV),A
         CALL    SAVEPF          ; (kept)
         SND     SND_SELECT      ; (none when off)
-        JP      TITLE1
+        LD      D,192           ; only its line again
+        LD      B,8
+        CALL    CLRLN
+        CALL    TISND
+        JP      TI1
 TI8A:   CP      K_ENT
         JR      NZ,TI1
 TI9:    JP      SNDOFF
+
+; TISND: the sound's line (S: off, the beeper, the MIF 85). Clobbers A,
+; BC, DE, HL.
+TISND:  LD      HL,SSOFF
+        LD      A,(FLAGS)
+        AND     FL_MUTE
+        JR      NZ,TSN1
+        LD      HL,SSBEEP
+        LD      A,(SDEV)
+        OR      A
+        JR      Z,TSN1
+        LD      HL,SSMIF
+TSN1:   LD      D,192
+        LD      B,0
+        LD      C,ST_HALF
+        JP      CENTRE
 
 SFORFN: DB      "FOR FUJINET",0
 SPRESS: DB      "PRESS FIRE",0

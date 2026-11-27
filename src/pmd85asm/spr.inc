@@ -78,14 +78,16 @@ SPRHALL: LD     HL,WST
         RET
 
 ; GBEGIN: a fresh screen (gfx_begin): the window cleared, no bombers wanted
-; and none on it (the clear took them). Clobbers A, BC, DE, HL.
-GBEGIN: CALL    SPRHALL
+; and none on it (the clear took them). GBAND: the same, but only lines
+; D.. (B of them) cleared: the bombers' (the rest is drawn over). Clobbers
+; A, BC, DE, HL.
+GBEGIN: LD      D,0
+        LD      B,200
+GBAND:  CALL    SPRHALL
         LD      (SST),A
         LD      (SST+8),A
         LD      (SST+16),A
         LD      (SST+24),A
-        LD      D,0
-        LD      B,200
         JP      CLRLN
 
 ; LIFT: bomber C off the screen, if it is on. Preserves BC, DE.

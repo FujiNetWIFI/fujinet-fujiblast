@@ -249,16 +249,27 @@ LINEAT: LD      L,D
         LD      H,A
         RET
 
-; CLRLN: window lines D.. (B of them) cleared, all 40 bytes. Clobbers A, BC, DE, HL.
-CLRLN:  LD      E,0
-        CALL    LINEAT
-        LD      DE,64-40
-CL1:    LD      C,40
-CL2:    LD      (HL),0
-        INC     HL
-        DEC     C
-        JR      NZ,CL2
-        ADD     HL,DE
+; CLRLN: window lines D.. (B of them) cleared, all 40 bytes: PUSHed, 20
+; words a line from its end down (no interrupt: _main's DI). Clobbers A,
+; BC, DE, HL.
+CLRLN:  LD      E,40
+        CALL    LINEAT          ; HL: the line's end
+CL1:    EX      DE,HL
+        LD      HL,0
+        ADD     HL,SP
+        LD      (SAVSP),HL
+        EX      DE,HL
+        LD      SP,HL
+        LD      DE,0
+        REPT    20
+        PUSH    DE
+        ENDR
+        LD      HL,64+40        ; the next line's end
+        ADD     HL,SP
+        EX      DE,HL
+        LD      HL,(SAVSP)
+        LD      SP,HL
+        EX      DE,HL
         CALL    pmd_tick
         DEC     B
         JR      NZ,CL1
