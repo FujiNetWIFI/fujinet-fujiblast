@@ -1,4 +1,4 @@
-; colour.inc -- the colour modes (CMODE): ColorACE now, RGBM later; 0 is
+; colour.inc -- the colour modes (CMODE): 1 ColorACE, 2 RGBM; 0 is
 ; mono, as it always was (on a mono PMD 85 attribute bit 7 blinks, so the
 ; colours are a choice, C on the title, not the default).
 ;
@@ -13,8 +13,9 @@
 ; (COLBOX: the walls, the trophies).
 ;
 ; The look (agreed 2026-11-25): the art in COLTILE (tools/pmd85/mkcolart.py),
-; the colours in TCOL (tiles), SEATC (bombers, the HUD's names), styles
-; STC_* for text (otherwise full is white, half yellow).
+; the colours in TCOL (tiles), SEATC (bombers), SEATSTC and HUDSTC (the
+; names), styles STC_* for text (otherwise full is white, half yellow); RGBM
+; (agreed 2026-11-27) the same with four colours (CRGBM).
 
 C_GRN   EQU     0
 C_RED   EQU     1
@@ -24,16 +25,20 @@ C_YEL   EQU     4
 C_CYN   EQU     5
 C_WHT   EQU     6
 
-CPAIR:  DB      000H,000H       ; green
+; The tables (ram.inc: CPAIR, TCOL, SEATC, SEATSTC, HUDSTC), CSET's copy
+; of CACE or CRGBM.
+; CPAIR: a colour's attributes, the even line's, the odd line's
+; TCOL: a tile's colour, its top 4 lines' (a bomb's fuse), the rest's
+; SEATC: the seats' colours (bombers); SEATSTC: their names' styles (the
+; rooms); HUDSTC: the HUD's columns' styles (the seats', the clock)
+CACE:   DB      000H,000H       ; green
         DB      040H,040H       ; red
         DB      080H,080H       ; blue
         DB      0C0H,0C0H       ; magenta
         DB      000H,040H       ; yellow
         DB      000H,080H       ; cyan
         DB      000H,0C0H       ; white
-
-; a tile's colour: its top 4 lines' (a bomb's fuse), the rest's
-TCOL:   DB      C_GRN,C_GRN     ; floor
+        DB      C_GRN,C_GRN     ; floor
         DB      C_CYN,C_CYN     ; pillar
         DB      C_RED,C_RED     ; bricks
         DB      C_RED,C_RED     ; burning
@@ -52,9 +57,71 @@ TCOL:   DB      C_GRN,C_GRN     ; floor
         DB      C_GRN,C_GRN     ; kick
         DB      C_YEL,C_YEL     ; glove
         DB      C_YEL,C_YEL     ; trophy
+        DB      C_WHT,C_YEL,C_MAG,C_GRN
+        DB      STC_WHT,STC_YEL,STC_MAG,STC_GRN
+        DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT
+        DB      STC_YEL,STC_YEL,STC_YEL,STC_YEL
+        DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT ; (the clock)
+        DB      STC_MAG,STC_MAG,STC_MAG,STC_MAG
+        DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN
 
-; the seats' colours (bombers, names)
-SEATC:  DB      C_WHT,C_YEL,C_MAG,C_GRN
+; RGBM: a byte's attribute is its colour (green red blue magenta), line by
+; line, so ColorACE's mixed pairs (yellow, cyan, white) would be stripes:
+; they are red, green, green here (the text: full green, half red), and
+; the things that had them are given one of the four.
+CRGBM:  DB      000H,000H       ; green
+        DB      040H,040H       ; red
+        DB      080H,080H       ; blue
+        DB      0C0H,0C0H       ; magenta
+        DB      040H,040H       ; (yellow: red)
+        DB      000H,000H       ; (cyan: green)
+        DB      000H,000H       ; (white: green)
+        DB      C_GRN,C_GRN     ; floor
+        DB      C_GRN,C_GRN     ; pillar
+        DB      C_RED,C_RED     ; bricks
+        DB      C_RED,C_RED     ; burning
+        DB      C_RED,C_BLU     ; bomb: the fuse, the body
+        DB      C_MAG,C_MAG     ; dud
+        DB      C_RED,C_RED     ; the blast: its centre red,
+        DB      C_GRN,C_GRN     ;  its arms green
+        DB      C_GRN,C_GRN
+        DB      C_GRN,C_GRN
+        DB      C_GRN,C_GRN
+        DB      C_GRN,C_GRN
+        DB      C_GRN,C_GRN
+        DB      C_RED,C_RED     ; fire
+        DB      C_BLU,C_BLU     ; bomb up
+        DB      C_MAG,C_MAG     ; speed
+        DB      C_GRN,C_GRN     ; kick
+        DB      C_MAG,C_MAG     ; glove
+        DB      C_GRN,C_GRN     ; trophy
+        DB      C_GRN,C_RED,C_BLU,C_MAG
+        DB      STC_GRN,STC_RED,STC_BLU,STC_MAG
+        DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN
+        DB      STC_RED,STC_RED,STC_RED,STC_RED
+        DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN ; (the clock)
+        DB      STC_BLU,STC_BLU,STC_BLU,STC_BLU
+        DB      STC_MAG,STC_MAG,STC_MAG,STC_MAG
+CREND:
+
+CM_ACE  EQU     1               ; CMODE
+CM_RGBM EQU     2
+
+; CSET: the tables for CMODE (mono: ColorACE's, unused). Clobbers A, BC,
+; DE, HL.
+CSET:   LD      HL,CACE
+        LD      A,(CMODE)
+        CP      CM_RGBM
+        JR      NZ,CS1
+        LD      HL,CRGBM
+CS1:    LD      DE,CPAIR
+        LD      B,CLEN
+CS2:    LD      A,(HL)
+        LD      (DE),A
+        INC     HL
+        INC     DE
+        DJNZ    CS2
+        RET
 
 ; a text style in a colour (bits 1-3: the colour + 1; mono ignores them)
 STC_WHT EQU     (C_WHT+1)*2
@@ -62,6 +129,8 @@ STC_YEL EQU     (C_YEL+1)*2
 STC_CYN EQU     (C_CYN+1)*2
 STC_MAG EQU     (C_MAG+1)*2
 STC_GRN EQU     (C_GRN+1)*2
+STC_RED EQU     (C_RED+1)*2
+STC_BLU EQU     (C_BLU+1)*2
 
 ; COLBOX: colour A on B lines of C bytes from video RAM HL: every byte's
 ; attribute (bits 6-7) the colour's for its line. Clobbers A, BC, DE, HL.
@@ -257,7 +326,7 @@ TROCOL: LD      A,(CMODE)
         PUSH    DE
         CALL    LINEAT
         LD      BC,16*256+2
-        LD      A,C_YEL
+        LD      A,(TCOL+37)     ; (the trophy's tile's colour)
         CALL    COLBOX
         POP     DE
         POP     BC

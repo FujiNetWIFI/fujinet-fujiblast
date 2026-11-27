@@ -38,6 +38,8 @@ the map after every build; it is about 0.5K under.
 | K0 | ESC: leave the room |
 | DEL | rub out |
 | M | sound off and on (asm client on a MIF 85: music off, all off, on) |
+| C | on the title, asm client: the colours, mono, RGBM, ColorACE (kept) |
+| S | on the title, asm client: the sound, off, beeper, MIF 85 (kept) |
 
 The screens say ESC and FIRE as on the other ports.
 

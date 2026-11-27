@@ -5,7 +5,7 @@
 ; its bomber at dot 12 beside its name.
 
 SEATST: DB      ST_FULL,ST_HALF,ST_INV,ST_HINV
-SEATSTC: DB     STC_WHT,STC_YEL,STC_MAG,STC_GRN ; a colour mode's: its colour, plain
+; (SEATSTC, a colour mode's: colour.inc's)
 
 ; SEATSTY: A = seat A's style. Preserves BC, DE.
 SEATSTY: PUSH   HL

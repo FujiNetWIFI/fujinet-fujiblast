@@ -11,6 +11,7 @@ _main:  DI                      ; (spr.inc walks data with SP)
         XOR     A               ; mono (C on the title), the beeper (S)
         LD      (CMODE),A
         LD      (SDEV),A
+        CALL    CSET
         CALL    MIFDET          ; (a MIF 85: MIFOK)
         CALL    GFXINIT
         LD      A,K_NONE

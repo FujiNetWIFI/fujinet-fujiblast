@@ -175,7 +175,13 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     SNOCT,1         ;  the note being set: octave, offset, loudness
         VAR     SNOFS,1
         VAR     SNAMP,1
-        VAR     CMODE,1         ; the colours (colour.inc): 0 mono, 1 ColorACE
+        VAR     CMODE,1         ; the colours (colour.inc): 0 mono, 1 ColorACE, 2 RGBM
+        VAR     CPAIR,14        ; the colour mode's tables (CSET: from CACE or
+        VAR     TCOL,38         ;  CRGBM, CLEN bytes, in this order)
+        VAR     SEATC,4
+        VAR     SEATSTC,4
+        VAR     HUDSTC,20
+CLEN    EQU     80
         VAR     TCODE,1         ; TSRC's tile, BLIT16's colour
         VAR     BDST,2          ; BLIT16's place
         VAR     TXC,1           ; STYLE's colour

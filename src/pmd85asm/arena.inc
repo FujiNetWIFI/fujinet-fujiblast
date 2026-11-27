@@ -808,11 +808,7 @@ HUDSTT: DB      ST_FULL,ST_FULL,ST_FULL,ST_FULL         ; each column's style
         DB      ST_FULL,ST_FULL,ST_FULL,ST_FULL         ;  (the clock)
         DB      ST_INV,ST_INV,ST_INV,ST_INV
         DB      ST_HINV,ST_HINV,ST_HINV,ST_HINV
-HUDSTC: DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT         ; a colour mode's: the
-        DB      STC_YEL,STC_YEL,STC_YEL,STC_YEL         ;  seats' colours, plain
-        DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT
-        DB      STC_MAG,STC_MAG,STC_MAG,STC_MAG
-        DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN
+; (HUDSTC, a colour mode's: colour.inc's)
 
 ; DIGIT: A = A's last digit, a character.
 DIGIT:  SUB     10

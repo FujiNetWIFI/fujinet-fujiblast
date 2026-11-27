@@ -27,6 +27,7 @@ PF_MUTE EQU     1
 PF_DEV  EQU     2               ; the sound's device (SDEV: 0 beeper, 1 MIF 85)
 PF_LEN  EQU     8
 PFC_MONO EQU    1
+PFC_RGBM EQU    2
 PFC_ACE EQU     3
 
 ; ---- test_check, then the keys -------------------------------------------------
@@ -128,11 +129,14 @@ PFLOAD: LD      B,AKPREF
         CALL    AKREAD
         RET     Z
         LD      A,(_fb_akbuf+PF_COL)
-        SUB     PFC_ACE         ; ColorACE: 1, else mono
+        CP      PFC_RGBM        ; RGBM: 2, ColorACE: 1, else mono
+        JR      Z,PFL1
+        SUB     PFC_ACE
         LD      A,0
         JR      NZ,PFL1
-        INC     A
+        LD      A,CM_ACE
 PFL1:   LD      (CMODE),A
+        CALL    CSET
         LD      A,(_fb_akbuf+PF_DEV)    ; the MIF 85, if it is there
         LD      HL,MIFOK
         AND     (HL)
@@ -158,7 +162,9 @@ SAVEPF: LD      A,(FLAGS)
 SPF1:   LD      (HL),0
         INC     HL
         DJNZ    SPF1
-        LD      A,(CMODE)       ; 0 mono, 1 ColorACE
+        LD      A,(CMODE)       ; 0 mono, 1 ColorACE, 2 RGBM
+        CP      CM_RGBM         ; (RGBM: PFC_RGBM, the same)
+        JR      Z,SPF2
         OR      A
         LD      A,PFC_MONO
         JR      Z,SPF2

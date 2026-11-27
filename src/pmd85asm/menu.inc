@@ -30,6 +30,9 @@ TITLE1: CALL    GBEGIN
         OR      A
         JR      Z,TI0
         LD      HL,SCACE
+        CP      CM_RGBM
+        JR      NZ,TI0
+        LD      HL,SCRGBM
 TI0:    LD      D,184
         LD      B,0
         LD      C,ST_HALF
@@ -109,11 +112,14 @@ TI7:    INC     C
         OR      A
         JR      NZ,TI9
         LD      A,(EVKEY)
-        CP      'C'             ; C: the other colours, the title again
+        CP      'C'             ; C: mono, RGBM, ColorACE, the title again
         JR      NZ,TI8
-        LD      A,(CMODE)
-        XOR     1
-        LD      (CMODE),A
+        LD      A,(CMODE)       ; (0 -> 2 -> 1 -> 0)
+        DEC     A
+        JP      P,TIC1
+        LD      A,CM_RGBM
+TIC1:   LD      (CMODE),A
+        CALL    CSET
         CALL    SAVEPF          ; (kept)
         SND     SND_SELECT
         JP      TITLE1
@@ -153,6 +159,7 @@ SPRESS: DB      "PRESS FIRE",0
 STAG:   DB      "BOMBS AND BLASTS FOR 2-4",0
 SCMONO: DB      "C: MONO",0
 SCACE:  DB      "C: COLORACE",0
+SCRGBM: DB      "C: RGBM",0
 SSOFF:  DB      "S: SOUND OFF",0
 SSBEEP: DB      "S: SOUND BEEPER",0
 SSMIF:  DB      "S: SOUND MIF 85",0
