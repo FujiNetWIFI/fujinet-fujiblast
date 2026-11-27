@@ -185,6 +185,12 @@ CLEN    EQU     80
         VAR     TCODE,1         ; TSRC's tile, BLIT16's colour
         VAR     BDST,2          ; BLIT16's place
         VAR     TXC,1           ; STYLE's colour
+        VAR     LGM,1           ; LOGO: the block row's bit, the line's
+        VAR     LGTOP,1         ;  first 2 (FFH), its attributes (letters,
+        VAR     LGAL,1          ;  shadow), the left column, a shadow's
+        VAR     LGAS,1          ;  dots
+        VAR     LGLF,1
+        VAR     LGT,1
         VAR     CBE,1           ; CBL, GLY1/2: this line's attribute,
         VAR     CBO,1           ;  the next's
         VAR     GLYN,1          ; GLY2's lines

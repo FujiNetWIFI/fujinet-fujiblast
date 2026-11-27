@@ -164,41 +164,116 @@ SSOFF:  DB      "S: SOUND OFF",0
 SSBEEP: DB      "S: SOUND BEEPER",0
 SSMIF:  DB      "S: SOUND MIF 85",0
 
-; LOGO: the logo at window line 24, centred (src/pmd85/gfx.c gfx_logo): each
-; of its LOGO_LINES lines one of logo_rows (logo_line says which).
-LOGO:   LD      B,0             ; b = the line
-LG1:    LD      A,B
-        ADD     A,24
-        LD      D,A
-        LD      E,(40-LOGO_BYTES)/2
-        CALL    LINEAT
-        LD      (_g_dst),HL
-        LD      L,B
-        LD      H,0
-        LD      DE,_logo_line
-        ADD     HL,DE
-        LD      L,(HL)          ; logo_rows + LOGO_BYTES * logo_line[b]
-        LD      H,0
-        LD      D,H
-        LD      E,L
-        LD      C,LOGO_BYTES-1
-LG2:    ADD     HL,DE
-        DEC     C
-        JR      NZ,LG2
-        LD      DE,_logo_rows
-        ADD     HL,DE
-        LD      (_g_src),HL
-        LD      A,LOGO_BYTES
-        LD      (_g_w),A
-        LD      A,1
-        LD      (_g_h),A
+; LOGO: FUJIBLAST in 6x6 blocks (LOGOM, colart.inc: a column's block rows,
+; bit 0 the top), with a shadow 2 dots right and down, from window line 24
+; (even: ColorACE's line pairs), centred. The letters and the shadow in
+; LGCOL's colours, the mode's: mono full and half bright, ColorACE yellow
+; and red, RGBM red and blue (not mono's attributes: C shows a change).
+LOGO:   LD      A,1
+        LD      (LGM),A         ; the block row's bit
+        LD      D,24            ; D: the window line
+LGR:    LD      C,0             ; C: the line in the block row
+LGL:    LD      A,C
+        CP      2
+        SBC     A,A
+        LD      (LGTOP),A       ; (its first 2: the row above's shadow)
         PUSH    BC
-        CALL    _g_blit         ; (clobbers everything)
+        PUSH    DE
+        LD      A,(CMODE)
+        ADD     A,A
+        LD      L,A
+        LD      H,0
+        LD      BC,LGCOL
+        ADD     HL,BC
+        LD      A,(HL)          ; the letters'
+        PUSH    HL
+        CALL    LGAT
+        LD      (LGAL),A
+        POP     HL
+        INC     HL
+        LD      A,(HL)          ; the shadow's
+        CALL    LGAT
+        LD      (LGAS),A
+        LD      E,(40-LOGOW)/2
+        CALL    LINEAT
+        LD      DE,LOGOM        ; (a 0 before the first column)
+        LD      B,LOGOW
+LGB:    LD      A,(LGM)
+        LD      C,A
+        LD      A,(DE)          ; the column to the left
+        LD      (LGLF),A
+        INC     DE
+        LD      A,(DE)          ; this column
+        AND     C
+        JR      Z,LGB1
+        LD      A,(LGAL)        ; a letter's block
+        OR      3FH
+        JR      LGB5
+LGB1:   LD      A,(LGTOP)
+        OR      A
+        JR      NZ,LGB2
+        LD      A,(LGLF)        ; lines 2-5: the left block's, dots 0-1
+        AND     C
+        JR      Z,LGB5
+        LD      A,03H
+        JR      LGB4
+LGB2:   LD      A,C             ; lines 0-1: the block above's, dots 2-5,
+        RRCA                    ;  the one above left's, dots 0-1
+        LD      C,A
+        LD      A,(DE)
+        AND     C
+        JR      Z,LGB3
+        LD      A,3CH
+LGB3:   LD      (LGT),A
+        LD      A,(LGLF)
+        AND     C
+        JR      Z,LGB3A
+        LD      A,03H
+LGB3A:  PUSH    HL
+        LD      HL,LGT
+        OR      (HL)
+        POP     HL
+        JR      Z,LGB5
+LGB4:   PUSH    HL              ; a shadow's dots
+        LD      HL,LGAS
+        OR      (HL)
+        POP     HL
+LGB5:   LD      (HL),A
+        INC     HL
+        DEC     B
+        JR      NZ,LGB
+        POP     DE
         POP     BC
-        INC     B
-        LD      A,B
-        CP      LOGO_LINES
-        JR      NZ,LG1
+        CALL    pmd_tick
+        INC     D
+        INC     C
+        LD      A,C
+        CP      6
+        JR      NZ,LGL
+        LD      A,(LGM)
+        ADD     A,A
+        LD      (LGM),A
+        CP      40H             ; (rows 0-4, then the shadow's)
+        JR      NZ,LGR
+        RET
+LGCOL:  DB      M_FULL,M_HALF   ; mono
+        DB      C_YEL,C_RED     ; ColorACE
+        DB      C_RED,C_BLU     ; RGBM
+; LGAT: A = colour A's attribute for window line D (CPAIR). Clobbers E.
+LGAT:   ADD     A,A
+        LD      E,A
+        LD      A,D
+        AND     1
+        ADD     A,E
+        PUSH    HL
+        LD      L,A
+        LD      H,0
+        PUSH    DE
+        LD      DE,CPAIR
+        ADD     HL,DE
+        POP     DE
+        LD      A,(HL)
+        POP     HL
         RET
 
 ; ---- the name (menus.c name_entry, the keyboard's) --------------------------------
@@ -350,15 +425,20 @@ TL3:    OR      A               ; the count: none is no answer
         LD      A,0FFH
         LD      (SELD),A
         CALL    GBEGIN
+        LD      A,(CMODE)       ; the title in the mode's (PKST)
+        LD      E,A
+        LD      D,0
+        LD      HL,PKST
+        ADD     HL,DE
+        LD      C,(HL)
         LD      HL,SPICK
         LD      D,8
         LD      B,1
-        LD      C,ST_FULL
         CALL    CENTRE
-        LD      HL,SCHOOSE
-        LD      D,176
+        LD      HL,SCHOOSE      ; the help half bright (ColorACE yellow,
+        LD      D,176           ;  RGBM magenta)
         LD      B,0
-        LD      C,ST_FULL
+        LD      C,ST_HALF
         CALL    CENTRE
         CALL    TLROWS
         XOR     A               ; asked again in LIST_AGAIN
@@ -581,6 +661,9 @@ TLU6:   LD      A,(SEL)         ; SRVTBL = its id
 LIST_AGAIN EQU  300             ; jiffies between the list's asks (DEAD_AFTER 900)
 
 TMASK:  DB      1,3,7,0FH,1FH,3FH,7FH,0FFH
+; PKST: the room list's title, by CMODE: mono full bright, ColorACE
+; yellow, RGBM red (the rooms full: white, green)
+PKST:   DB      ST_FULL,STC_YEL,STC_RED
 SPICK:  DB      "PICK A ROOM",0
 SCHOOSE: DB     "STICK: CHOOSE    FIRE: JOIN",0
 SWAITG: DB      "WAITING"

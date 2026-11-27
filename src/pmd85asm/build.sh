@@ -31,12 +31,12 @@ make -s -C "$ROOT" gen-pmd85 >/dev/null
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/src/proto.h" "$OUT/proto.inc"
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/gen/pmd85/gfxcodes.h" "$OUT/artequ.inc"
 python3 "$ROOT/tools/pmd85/mkcolart.py" "$ROOT/gen/pmd85/gfxdata.c" "$OUT/colart.inc"
-# the C client's art less the tiles and the border, which colart.inc's
-# TILEART, TANIM and WALLC replace
+# the C client's art less the tiles, the border and the logo, which
+# colart.inc's TILEART, TANIM, WALLC and LOGOM replace
 python3 - "$ROOT/gen/pmd85/gfxdata.c" "$OUT/gfxdata.c" <<'PY'
 import re, sys
 s = open(sys.argv[1]).read()
-s = re.sub(r'const uint8_t (tile_gfx|tile_anim|cell_gfx)\[[^=]*= \{.*?\};\n', '', s, flags=re.S)
+s = re.sub(r'const uint8_t (tile_gfx|tile_anim|cell_gfx|logo_rows|logo_line)\[[^=]*= \{.*?\};\n', '', s, flags=re.S)
 open(sys.argv[2], 'w').write(s)
 PY
 python3 "$ROOT/tools/pmd85/mksaa.py" "$ROOT/src/tms9918/tunes.h" "$OUT/saadata.inc"

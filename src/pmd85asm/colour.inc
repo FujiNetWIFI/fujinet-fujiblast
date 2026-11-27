@@ -67,13 +67,13 @@ CACE:   DB      000H,000H       ; green
 
 ; RGBM: a byte's attribute is its colour (green red blue magenta), line by
 ; line, so ColorACE's mixed pairs (yellow, cyan, white) would be stripes:
-; they are red, green, green here (the text: full green, half red), and
-; the things that had them are given one of the four.
+; they are magenta, green, green here (the text: full green, half
+; magenta), and the things that had them are given one of the four.
 CRGBM:  DB      000H,000H       ; green
         DB      040H,040H       ; red
         DB      080H,080H       ; blue
         DB      0C0H,0C0H       ; magenta
-        DB      040H,040H       ; (yellow: red)
+        DB      0C0H,0C0H       ; (yellow: magenta)
         DB      000H,000H       ; (cyan: green)
         DB      000H,000H       ; (white: green)
         DB      C_GRN,C_GRN     ; floor

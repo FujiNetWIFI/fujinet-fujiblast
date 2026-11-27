@@ -243,6 +243,27 @@ for t in range(len(anim) // 4):
     tanim += [frame(key(col[f])) for f in fs]
 tanim += [frame(key(mdud[f])) for f in anim[T_DUD * 4:T_DUD * 4 + 4]]
 
+# the logo: FUJIBLAST in 3x5 letters of 6x6 blocks, a block apart (menu.inc
+# LOGO: LOGOM, a column's rows as bits, bit 0 the top, a 0 each side; LOGOW
+# the bytes drawn, the shadow's column too)
+LOGOFONT = {
+    'F': ("###", "#..", "##.", "#..", "#.."),
+    'U': ("#.#", "#.#", "#.#", "#.#", "###"),
+    'J': ("..#", "..#", "..#", "#.#", "###"),
+    'I': ("###", ".#.", ".#.", ".#.", "###"),
+    'B': ("##.", "#.#", "##.", "#.#", "##."),
+    'L': ("#..", "#..", "#..", "#..", "###"),
+    'A': ("###", "#.#", "###", "#.#", "#.#"),
+    'S': ("###", "#..", "###", "..#", "###"),
+    'T': ("###", ".#.", ".#.", ".#.", ".#."),
+}
+logom = []
+for i, ch in enumerate("FUJIBLAST"):
+    if i:
+        logom.append(0)
+    g = LOGOFONT[ch]
+    logom += [sum(1 << r for r in range(5) if g[r][c] == '#') for c in range(len(g[0]))]
+
 wall = [sum(1 << k for k in range(6) if y % 4 != 3 and (k + 3 * ((y // 4) % 2)) % 6 != 4)
         for y in range(8)]
 
@@ -266,4 +287,6 @@ with open(out, 'w') as o:
     for a in drawn:
         o.write('        DB      ' + ','.join('%03XH' % b for b in a) + '\n')
     o.write('WALLC:  DB      ' + ','.join('%03XH' % b for b in wall) + '\n')
+    o.write('LOGOW   EQU     %d\n' % (len(logom) + 1))
+    o.write('LOGOM:  DB      0,' + ','.join('%d' % b for b in logom) + ',0\n')
     o.write('SPREXT: DB      ' + ','.join('%d' % b for b in ext) + '\n')
