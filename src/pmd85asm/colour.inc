@@ -12,7 +12,7 @@
 ; where it can change while shown (tiles: CBL, text: GLY1/GLY2), else after
 ; (COLBOX: the walls, the trophies).
 ;
-; The look (agreed 2026-11-25): the art in COLTILE (tools/pmd85/mkcolart.py),
+; The look (agreed 2026-11-25): the art in TILEART (tools/pmd85/mkcolart.py),
 ; the colours in TCOL (tiles), SEATC (bombers), SEATSTC and HUDSTC (the
 ; names), styles STC_* for text (otherwise full is white, half yellow); RGBM
 ; (agreed 2026-11-27) the same with four colours (CRGBM).
@@ -104,18 +104,49 @@ CRGBM:  DB      000H,000H       ; green
         DB      STC_MAG,STC_MAG,STC_MAG,STC_MAG
 CREND:
 
+; mono: the tiles full or half bright (CPAIR, TCOL only: mono's bombers and
+; text have their own ways)
+M_FULL  EQU     C_GRN
+M_HALF  EQU     C_RED
+CMONO:  DB      000H,000H       ; full
+        DB      040H,040H       ; half
+        DB      0,0,0,0,0,0,0,0,0,0
+        DB      M_FULL,M_FULL   ; floor
+        DB      M_FULL,M_FULL   ; pillar
+        DB      M_HALF,M_HALF   ; bricks
+        DB      M_HALF,M_HALF   ; burning
+        DB      M_FULL,M_FULL   ; bomb
+        DB      M_FULL,M_FULL   ; dud
+        DB      M_FULL,M_FULL   ; the blast
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL   ; the powers
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL
+        DB      M_FULL,M_FULL   ; trophy
+CMEND:
+
 CM_ACE  EQU     1               ; CMODE
 CM_RGBM EQU     2
 
-; CSET: the tables for CMODE (mono: ColorACE's, unused). Clobbers A, BC,
-; DE, HL.
-CSET:   LD      HL,CACE
+; CSET: the tables for CMODE. Clobbers A, BC, DE, HL.
+CSET:   LD      HL,CMONO
+        LD      B,CMEND-CMONO
         LD      A,(CMODE)
+        OR      A
+        JR      Z,CS1
+        LD      B,CLEN
+        LD      HL,CACE
         CP      CM_RGBM
         JR      NZ,CS1
         LD      HL,CRGBM
 CS1:    LD      DE,CPAIR
-        LD      B,CLEN
 CS2:    LD      A,(HL)
         LD      (DE),A
         INC     HL

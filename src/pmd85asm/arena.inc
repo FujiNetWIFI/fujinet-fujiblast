@@ -120,21 +120,15 @@ WALLS:  DB      AR_BYTE-1,AR_LINE-4,28,4
         DB      AR_BYTE-1,AR_LINE,1,176
         DB      AR_BYTE+26,AR_LINE,1,176
 
-; WALL: the wall's pattern (cell_gfx's, by line) on window line D.., byte
+; WALL: the wall's pattern (WALLC, by line) on window line D.., byte
 ; E.., C bytes by B lines. Clobbers A, BC, DE, HL.
 WALL:   PUSH    BC              ; (for the colour)
         PUSH    DE
-        LD      HL,_cell_gfx+CELL_WALL*8
-        LD      A,(CMODE)
-        OR      A
-        JR      Z,WL0
-        LD      HL,WALLC        ; (a colour mode's bricks)
-WL0:    LD      (WALLP),HL
         CALL    LINEAT
 WL1:    PUSH    HL
         LD      A,D
         AND     7
-        LD      HL,(WALLP)
+        LD      HL,WALLC
         ADD     A,L
         LD      L,A
         JR      NC,WL2
@@ -334,8 +328,7 @@ DI4:    INC     HL
         RET
 
 ; ANIM: the fuses' next phase (every 8 jiffies): each bomb and dud again;
-; in a colour mode, when the phase turns even, each power too (its box
-; blinks: TSRC).
+; when the phase turns even, each power too (its box blinks: TSRC).
 ANIM:   LD      A,(FRML)
         CALL    PHASEOF
         LD      HL,APHASE
@@ -345,9 +338,6 @@ ANIM:   LD      A,(FRML)
         LD      E,0             ; E: the powers to redraw (5, or 0: none)
         AND     1
         JR      NZ,AN0
-        LD      A,(CMODE)
-        OR      A
-        JR      Z,AN0
         LD      E,T_GLOVE-T_FIRE+1
 AN0:    LD      HL,DRAWN        ; HL: the tile's DRAWN, C: the tile, B: left
         LD      BC,TILES*256
@@ -424,11 +414,8 @@ BLIT16: PUSH    HL
         LD      (_g_w),A
         LD      A,16
         LD      (_g_h),A
-        LD      A,(CMODE)
-        OR      A
-        JP      Z,_g_blit
-        LD      A,(TCODE)       ; a colour mode: TSRC's tile in its colours,
-        ADD     A,A             ;  its top 4 lines', the rest's, as it goes
+        LD      A,(TCODE)       ; TSRC's tile in its colours (mono: half or
+        ADD     A,A             ;  full), its top 4 lines', the rest's, as it goes
         LD      E,A
         LD      D,0
         LD      HL,TCOL
@@ -449,10 +436,9 @@ BLIT16: PUSH    HL
         CALL    CBL
         JP      pmd_tick
 
-; TSRC: HL = the art of tile code A (a colour mode's COLTILE; TCODE = A):
-; its frame (tile_anim) the fuses' phase for a bomb or dud; for a power 2
-; (boxed), but in a colour mode the phase (the box blinks: 0-1 bare);
-; else 0. TSRCP: a power, boxed (the panel). Clobbers A, DE.
+; TSRC: HL = the art of tile code A (TILEART; TCODE = A): its frame (TANIM)
+; the fuses' phase for a bomb, a dud (mono's: T_MDUD's) or a power (its box
+; blinks: 0-1 bare, 2-3 boxed); else 0. TSRCP: a power, boxed (the panel). Clobbers A, DE.
 TSRCP:  LD      (TCODE),A
         LD      E,A
         LD      D,2
@@ -464,38 +450,34 @@ TSRC:   LD      (TCODE),A
         JR      Z,TS1
         CP      T_DUD
         JR      NZ,TS2
+        LD      A,(CMODE)       ; (mono's dud: outlined)
+        OR      A
+        JR      NZ,TS1
+        LD      E,T_MDUD
 TS1:    LD      A,(APHASE)
         LD      D,A
         JR      TS3
 TS2:    CP      T_FIRE
         JR      C,TS3
         CP      T_GLOVE+1
-        JR      NC,TS3
-        LD      D,2
-        LD      A,(CMODE)
-        OR      A
-        JR      NZ,TS1
-TS3:    LD      A,E             ; tile_anim[code][f]
+        JR      C,TS1
+TS3:    LD      A,E             ; TANIM[code][f]
         ADD     A,A
         ADD     A,A
         ADD     A,D
         LD      L,A
         LD      H,0
-        LD      DE,_tile_anim
+        LD      DE,TANIM
         ADD     HL,DE
-        LD      L,(HL)          ; tile_gfx[it]: 32 bytes each
+        LD      L,(HL)          ; TILEART[it]: 32 bytes each
         LD      H,0
         ADD     HL,HL
         ADD     HL,HL
         ADD     HL,HL
         ADD     HL,HL
         ADD     HL,HL
-        LD      DE,_tile_gfx
-        LD      A,(CMODE)
-        OR      A
-        JR      Z,TS4
-        LD      DE,COLTILE      ; (a colour mode's art)
-TS4:    ADD     HL,DE
+        LD      DE,TILEART
+        ADD     HL,DE
         RET
 
 ; TROW: tile A's row (C) and column (A). Preserves B, DE, HL.

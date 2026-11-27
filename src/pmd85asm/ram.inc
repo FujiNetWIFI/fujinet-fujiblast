@@ -188,7 +188,6 @@ CLEN    EQU     80
         VAR     CBE,1           ; CBL, GLY1/2: this line's attribute,
         VAR     CBO,1           ;  the next's
         VAR     GLYN,1          ; GLY2's lines
-        VAR     WALLP,2         ; WALL's pattern
         VAR     LFX,1           ; LIFTIF's box: left, past its right,
         VAR     LFR,1
         VAR     LFY,1           ;  top, past its bottom

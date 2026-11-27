@@ -10,7 +10,7 @@
 # zcc +pmd85 links it: its start-up (the stack at REGISTER_SP, then _main),
 # the C client's PMD 85 asm (src/pmd85: the clock, the keyboard and Becker
 # port, the drawing core, the beeper), its art (gen/pmd85/gfxdata.c, made by
-# `make gen-pmd85`) and fujinet-lib 5.1.0 for the PMD 85 (the socket's open
+# `make gen-pmd85`, less the tiles: colart.inc's) and fujinet-lib 5.1.0 for the PMD 85 (the socket's open
 # and close, the appkeys, through fnlib.c's fastcalls; `make pmd85asm` fetches
 # it into _cache).
 #
@@ -31,6 +31,14 @@ make -s -C "$ROOT" gen-pmd85 >/dev/null
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/src/proto.h" "$OUT/proto.inc"
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/gen/pmd85/gfxcodes.h" "$OUT/artequ.inc"
 python3 "$ROOT/tools/pmd85/mkcolart.py" "$ROOT/gen/pmd85/gfxdata.c" "$OUT/colart.inc"
+# the C client's art less the tiles and the border, which colart.inc's
+# TILEART, TANIM and WALLC replace
+python3 - "$ROOT/gen/pmd85/gfxdata.c" "$OUT/gfxdata.c" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+s = re.sub(r'const uint8_t (tile_gfx|tile_anim|cell_gfx)\[[^=]*= \{.*?\};\n', '', s, flags=re.S)
+open(sys.argv[2], 'w').write(s)
+PY
 python3 "$ROOT/tools/pmd85/mksaa.py" "$ROOT/src/tms9918/tunes.h" "$OUT/saadata.inc"
 python3 "$ROOT/tools/pmd85/mkmus_pmd85.py" "$ROOT/music/play.txt" "$OUT/mifmus.inc" \
         "${MIF_OCTAVES:-1}" ${MIF_BASS:-15 12} >/dev/null
@@ -47,6 +55,6 @@ zcc +pmd85 -m -create-app \
     -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_FOPEN_MAX=0 -pragma-define:CLIB_OPEN_MAX=0 \
     -pragma-define:CLIB_EXIT_STACK_SIZE=0 -pragma-define:CRT_ENABLE_COMMANDLINE=0 \
     -pragma-redirect:fputc_cons=_pmd_nocons -pragma-define:REGISTER_SP=0x8000 \
-    fujiblst.asm "$ROOT"/src/pmd85/{gfxa,pmdio,timer,beep}.asm "$ROOT/gen/pmd85/gfxdata.c" \
+    fujiblst.asm "$ROOT"/src/pmd85/{gfxa,pmdio,timer,beep}.asm gfxdata.c -I"$ROOT/gen/pmd85" \
     "$HERE/fnlib.c" -I"$FNLIB" -L"$FNLIB" -lfujinet-pmd85-5.1.0.lib -o "$R2R/fujiblst.bin"
 python3 "$ROOT/tools/pmd85/memcheck.py" "$R2R/fujiblst.map" 0x7D00

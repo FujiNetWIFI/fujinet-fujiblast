@@ -413,7 +413,7 @@ RE11:   SND     MUS_WIN
 
 ; TROPHIES: B trophies from window line D, byte E (2 bytes each).
 TROPHIES:
-        LD      A,(_tile_anim+T_TROPHY*4)
+        LD      A,(TANIM+T_TROPHY*4)
         LD      L,A
         LD      H,0
         ADD     HL,HL
@@ -422,7 +422,7 @@ TROPHIES:
         ADD     HL,HL
         ADD     HL,HL
         PUSH    DE
-        LD      DE,_tile_gfx
+        LD      DE,TILEART
         ADD     HL,DE
         POP     DE
         LD      (TROSRC),HL
