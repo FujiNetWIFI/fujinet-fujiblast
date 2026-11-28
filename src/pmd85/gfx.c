@@ -16,8 +16,8 @@
  * with each dot doubled (2 bytes a character). Colour is mono: each style
  * is an attribute (full or half bright) and whether it is inverse; the
  * four seats are full, half, inverse and half inverse in text, and in the
- * bombers full, half, then full over half and half over full (the helmet
- * over the body).
+ * bombers full, half, then full with a half-bright shirt (lines 8-11) and
+ * half with a full one.
  *
  * The screen is drawn on as it shows (there is no second page): a tile is
  * blitted; a bomber is XORed on, and the bytes it XORed are kept (in video

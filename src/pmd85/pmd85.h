@@ -39,7 +39,7 @@ extern const uint8_t *g_src;
 extern uint8_t *g_dst, *g_buf;
 extern uint8_t g_w, g_h, g_val;     /* g_blit, g_fill: bytes, lines; g_fill's byte */
 extern uint8_t g_attr, g_inv;       /* g_glyph(2), g_sdraw: ORed in; XORed (0x3F: inverse) */
-extern uint8_t g_shift, g_two;      /* g_sdraw: the dot it starts on (0-5); two-tone */
+extern uint8_t g_shift, g_two;      /* g_sdraw: the dot it starts on (0-5); a shirt of the other brightness */
 extern uint8_t g_x, g_y;            /* g_at: a dot and a line of the window */
 void g_blit(void);              /* g_w x g_h bytes from g_src (packed) */
 void g_fill(void);              /* g_w x g_h bytes of g_val */

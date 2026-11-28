@@ -13,7 +13,8 @@
 ;           where it is in video RAM (2), a spare
 ;
 ; Bomber n is seat n's: its look is the seat's. In mono 0 is full bright,
-; 1 half, 2 a full helmet (lines 0-7) over a half body, 3 half over full.
+; 1 half, 2 full with a half-bright shirt (lines 8-11), 3 half with a full
+; one.
 ;
 ; The drawing is gfxa.asm's g_sdraw/g_sxor (the C client's, which stay as
 ; they were) made faster: a bomber is shifted into its kept bytes first
@@ -268,14 +269,12 @@ SPRON:  INC     HL
         LD      (SBA1A+1),A
         LD      (SBA1B+1),A
         LD      (SBA1C+1),A
-        LD      E,A             ; the rest: 2 and 3 the other brightness
-        LD      A,C
+        LD      A,C             ; the shirt: 2 and 3 the other brightness
         AND     2
         RRCA
         RRCA
         RRCA
-        XOR     E
-        LD      (SBBOD+1),A
+        LD      (SBTWO+1),A
         PUSH    BC
         CALL    SVN
         EX      DE,HL           ; DE: its kept bytes
@@ -469,7 +468,8 @@ z2:     LD      (BC),A
 
 ; SBUILD: frame art HL (16 lines of 2 places) shifted through table page A
 ; into the 48 bytes at DE, the attributes as SPRON patched them: the
-; helmet's (SBA*) for lines 0-7, then the rest's (SBBOD) for 8-15.
+; helmet's (SBA*) for lines 0-7, the shirt's (that ^ SBTWO) for 8-11, the
+; helmet's again for the legs, 12-15.
 ; Clobbers A, BC, DE, HL.
 SBUILD: LD      B,D
         LD      C,E
@@ -492,9 +492,10 @@ SBEND:  CP      0
         JP      NZ,SB1
 SBEND2: CP      0
         JP      Z,SBDONE
-        ADD     A,24            ; the helmet done: the rest
-        LD      (SBEND+1),A
-SBBOD:  LD      A,0
+        ADD     A,12            ; the helmet done, or the shirt: the
+        LD      (SBEND+1),A     ;  next 4 lines the other way
+        LD      A,(SBA0A+1)
+SBTWO:  XOR     0
         LD      (SBA0A+1),A
         LD      (SBA0B+1),A
         LD      (SBA0C+1),A

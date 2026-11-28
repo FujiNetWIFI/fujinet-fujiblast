@@ -12,8 +12,8 @@
 ;   g_at        g_dst and g_shift for the window's dot g_x, line g_y
 ;   g_sdraw     a bomber: g_src's 16 lines of d0 d1 (its lit dots), shifted
 ;               g_shift dots (0-5) right, XORed in at g_dst with g_attr on
-;               the bytes it touches (with g_two, lines 8-15 the other
-;               brightness: g_attr ^ 0x40, the helmet over the body); the bytes
+;               the bytes it touches (with g_two, a shirt: lines 8-11 the
+;               other brightness, g_attr ^ 0x40); the bytes
 ;               XORed are kept at g_buf (3 a line, 64 bytes apart)
 ;   g_sxor      g_buf XORed in at g_dst again: the bomber off
 ;
@@ -228,7 +228,7 @@ _g_sdraw:
     ld      (sd_at1 + 1), a
     ld      (sd_at2 + 1), a
     ld      b, a
-    ld      a, (_g_two)                 ; lines 8-15: the other brightness?
+    ld      a, (_g_two)                 ; the shirt (8-11): the other brightness?
     or      a
     jp      z, sd_one
     ld      a, 0x40
@@ -323,8 +323,14 @@ sd_bufok:
     jp      z, pmd_tick
     ld      a, (hl)
     cp      8
+    jp      z, sd_shirt
+    cp      4
     jp      nz, sd_line
-    ld      a, (sd_body)                ; the helmet done: the rest
+    ld      a, (_g_attr)                ; the shirt done: the legs as the helmet
+    jp      sd_band
+sd_shirt:
+    ld      a, (sd_body)                ; the helmet done: the shirt
+sd_band:
     ld      (sd_at0 + 1), a
     ld      (sd_at1 + 1), a
     ld      (sd_at2 + 1), a

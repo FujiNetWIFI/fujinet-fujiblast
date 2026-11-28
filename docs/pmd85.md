@@ -54,8 +54,8 @@ The screens say ESC and FIRE as on the other ports.
   XORed on, and each one's XORed bytes are kept so it can come off by itself
   (a tile drawn under one takes off only that one); over something lit a
   bomber shows inverted. The seats are full and half
-  bright, then full over half and half over full, the helmet over the body
-  (in text: inverse).
+  bright, then the same with a shirt of the other brightness (in text:
+  inverse).
 - **Hidden video RAM.** Columns 48-63 of each video line are never shown.
   They hold the bombers' shift tables (lines 0-47), the bytes each bomber
   XORed (48-63) and the link's 256-byte ring (64-79): 1.2K the program's 32K
