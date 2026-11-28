@@ -10,7 +10,8 @@ bit 0 the leftmost, and bits 6-7 its attribute (on a mono monitor 00 full,
 here, so the Atari's art is widened by half: two of its pixels make three
 dots (the middle one whichever of the two matters more), and a tile is 2
 bytes by 16 lines. The colours become dots: the floor is dark, light and
-yellow are lit, and the rest are dithered (per tile: TILE_DOTS).
+yellow are lit, and the rest are dithered (per tile: TILE_DOTS). A few
+tiles are drawn by hand instead (HAND_TILES: the trophy).
 
   tile_gfx    tile frames, 16 lines of 2 bytes
   tile_anim   per tile, the frame for each of the 4 animation phases
@@ -70,6 +71,27 @@ TILE_DOTS = {
     "trophy": {"k": half},
 }
 POWERUPS = ("fire", "bombup", "speed", "kick", "glove")
+# tiles drawn for the PMD 85 by hand (12x16 dots, # lit), not from tiles.png
+HAND_TILES = {
+    "trophy": (                 # a cup a dot apart from the next, packed;
+        "............",         #  2 lines over it, 1 under (the stand at
+        "............",         #  even lines: a ColorACE pair of its own)
+        ".#########..",
+        "#.#######.#.",
+        "#.#######.#.",
+        "#.#######.#.",
+        ".#########..",
+        "..#######...",
+        "...#####....",
+        "....###.....",
+        "....###.....",
+        "...#####....",
+        "..#######...",
+        "..#######...",
+        "..#######...",
+        "............",
+    ),
+}
 # of two Atari pixels, the one the middle dot takes (the higher)
 ROLE_PRIO = {".": 0, "k": 1, "o": 2, "y": 3, "w": 4}
 
@@ -100,6 +122,14 @@ def tiles():
     img = Image(os.path.join(ROOT, "gfx", "tiles.png"))
     frames, anim = [], []
     for i, name in enumerate(TILES):
+        if name in HAND_TILES:
+            data = []
+            for row in HAND_TILES[name]:
+                data += pack([c == "#" for c in row])
+            if data not in frames:
+                frames.append(data)
+            anim.append([frames.index(data)] * 4)
+            continue
         dmap = dict(ROLE_DOTS)
         dmap.update(TILE_DOTS.get(name, {}))
         mine = []
