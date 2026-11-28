@@ -35,7 +35,7 @@ D_RIGHT EQU     08H
 K_NONE  EQU     0FFH            ; EVKEY: a key that went down (ASCII capitals,
 K_ENT   EQU     0DH             ;  digits), or: EOL
 K_CLR   EQU     1BH             ;  K0: leave
-K_BACK  EQU     08H             ;  DEL
+K_BACK  EQU     08H             ;  DEL, LEFT
 K_MUTE  EQU     'M'             ;  (FRAME takes it, but not while a name is typed)
 
 ; ---- sounds (src/platform-specific/sound.h), then the jingles ----------------------

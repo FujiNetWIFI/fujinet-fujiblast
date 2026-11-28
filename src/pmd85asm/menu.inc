@@ -291,8 +291,8 @@ LGAT:   ADD     A,A
         RET
 
 ; ---- the name (menus.c name_entry, the keyboard's) --------------------------------
-; Letters and digits type it (8 at most), DEL rubs out, EOL ends it (two
-; at least). FL_TYPE meanwhile: M is a letter, not the sound.
+; Letters and digits type it (8 at most), DEL or LEFT rubs out, EOL ends it
+; (two letters at least). FL_TYPE meanwhile: M is a letter, not the sound.
 NAMEIN: CALL    GBEGIN
         LD      HL,SYNAME       ; row 6 big, row 14
         LD      D,48
@@ -303,6 +303,11 @@ NAMEIN: CALL    GBEGIN
         LD      D,112
         LD      B,0
         LD      C,ST_FULL
+        CALL    CENTRE
+        LD      HL,SNRUB
+        LD      D,128
+        LD      B,0
+        LD      C,ST_HALF
         CALL    CENTRE
         LD      HL,MYNAME
         LD      B,NAME_LEN+1
@@ -375,6 +380,7 @@ NMAT:   LD      HL,MYNAME
 
 SYNAME: DB      "WHAT IS YOUR NAME?",0
 SNHELP: DB      "LETTERS AND DIGITS, THEN EOL",0
+SNRUB:  DB      "DEL OR LEFT RUBS OUT",0
 
 ; ---- the rooms (menus.c table_list, net.c net_tables) -----------------------------
 ; TLSTART: T asked for (again every ASK_AGAIN jiffies until the count

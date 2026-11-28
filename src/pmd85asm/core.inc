@@ -166,10 +166,10 @@ KEYS:   DB      K_CLR,"1QA "
         DB      0,"9OL,"
         DB      0,"0P;."
         DB      0,"_@:/"
-        DB      0,0,0,0,0               ; K11; WRK INS LEFT |<-
-        DB      0,0,0,0,0
-        DB      0,K_BACK,0,0,K_ENT      ; C-D DEL UP END EOL
-        DB      0,0,0,0,K_ENT           ; CLR RCL RIGHT ->| EOL
+        DB      0,0,0,0,0               ; 11: K11 ...
+        DB      0,0,K_BACK,0,0          ; 12: WRK INS LEFT (rubs out too) |<-
+        DB      0,K_BACK,0,0,K_ENT      ; 13: C-D DEL UP END EOL
+        DB      0,0,0,0,K_ENT           ; 14: CLR RCL RIGHT ->| EOL
 
 ; ---- the screen -----------------------------------------------------------------------
 ; GFXINIT: video RAM cleared, all of it, and g_sdraw's shift tables built

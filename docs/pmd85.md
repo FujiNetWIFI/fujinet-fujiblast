@@ -36,7 +36,7 @@ the map after every build; it is about 0.5K under.
 | SPACE | the button: drop a bomb, choose |
 | EOL | end a name, choose |
 | K0 | ESC: leave the room |
-| DEL | rub out |
+| DEL, LEFT arrow | rub out (the name) |
 | M | sound off and on (asm client on a MIF 85: music off, all off, on) |
 | C | on the title, asm client: the colours, mono, RGBM, ColorACE (kept) |
 | S | on the title, asm client: the sound, off, beeper, MIF 85 (kept) |
