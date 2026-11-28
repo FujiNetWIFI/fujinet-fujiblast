@@ -9,7 +9,12 @@ goes.
                                  [--keep-profile FILE]
 
 (the pass counters, and the rig's own server; SERVER is remembered in
-gen/server, so give the usual one again at the next build)
+gen/server, so give the usual one again at the next build). The asm client
+always has its counters (its draws: the passes that moved a bomber); build
+it for the rig without touching gen/server:
+
+    DEFSRV=localhost:9911 OUT=/tmp/ar/gen R2R=/tmp/ar bash src/pmd85asm/build.sh
+    python3 tools/pmd85/arena.py /tmp/ar/fujiblst
 
 It runs fujinet-go-pmd85-desktop's pmd85-headless (PMD85_HEADLESS, or the
 sibling checkout's build): a PMD 85-2A in real time with its own FujiNet,
@@ -58,10 +63,12 @@ def main():
     mp = open(base + ".map").read()
     if not os.path.exists(os.path.join(ROOT, "gen", "server")) or \
             open(os.path.join(ROOT, "gen", "server")).read().strip() != f"localhost:{PORT}":
-        print(f"arena.py: (is the build's server localhost:{PORT}? gen/server says otherwise)")
+        print(f"arena.py: (is the build's server localhost:{PORT}? gen/server says otherwise;"
+              " an asm build with DEFSRV doesn't use it)")
     if not re.search(r"^_pmd_passes\s", mp, re.M):
         sys.exit("arena.py: no pass counters in this build (CFLAGS_EXTRA=-DPMD85_STATS)")
 
+    reads = len(range(START, end + 1, STEP))
     cmd = [HEADLESS, "--load", base + ".bin", "--symbols", base + ".map", "--frames", str(end + 10),
            "--key", "300:SPACE", "--type", "400:PMD", "--key", "430:EOL",
            "--key", "600:DOWN", "--key", "640:DOWN", "--key", "680:DOWN", "--key", "720:SPACE",
@@ -83,13 +90,13 @@ def main():
     bots = subprocess.Popen([os.path.join(ROOT, "server", "blastbot"), "-addr", f"localhost:{PORT}",
                              "-table", "blast4", "-n", "3", "-start", "4", "-games", "1"], **quiet)
     try:
-        run(cmd, shots, keep)
+        run(cmd, shots, keep, reads)
     finally:
         bots.terminate()
         server.terminate()
 
 
-def run(cmd, shots, keep):
+def run(cmd, shots, keep, nreads):
     with tempfile.TemporaryDirectory() as tmp:
         prof = os.path.join(tmp, "prof.txt")
         # (FujiNet's log capture takes over stdout: the output comes out
@@ -98,7 +105,9 @@ def run(cmd, shots, keep):
         out = r.stdout + r.stderr
         reads = re.findall(r"^(?:\[fujinet\] )?[0-9A-F]{4}  ([0-9A-F]{2}) ([0-9A-F]{2}) ([0-9A-F]{2}) ([0-9A-F]{2})",
                            out, re.M)
-        counts = [(int(a, 16) | int(b, 16) << 8, int(c, 16) | int(d, 16) << 8) for a, b, c, d in reads]
+        # (only the reads asked for: other lines can look like them)
+        counts = [(int(a, 16) | int(b, 16) << 8, int(c, 16) | int(d, 16) << 8)
+                  for a, b, c, d in reads][:nreads]
         print("every 5 s:  passes/s  draws/s  ms a pass")
         for (p0, d0), (p1, d1) in zip(counts, counts[1:]):
             p, dr = (p1 - p0) & 0xFFFF, (d1 - d0) & 0xFFFF

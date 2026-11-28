@@ -180,9 +180,11 @@ CLRL:   PUSH    BC
         POP     BC
         JP      CLRLN
 
-; SPRFLUSH: the bombers that changed, off and on again. Clobbers A, BC,
-; DE, HL.
+; SPRFLUSH: the bombers that changed, off and on again; a pass that
+; moved any counts in NDRAWS (tools/pmd85/arena.py). Clobbers A, BC, DE, HL.
 SPRFLUSH:
+        XOR     A
+        LD      (SFDREW),A
         LD      C,0
 SF1:    CALL    pmd_tick
         CALL    WSTN            ; the same on, x, y, frame: nothing to do
@@ -197,7 +199,9 @@ SF2:    LD      A,(DE)
         DEC     B
         JR      NZ,SF2
         JR      SF9
-SF3:    CALL    LIFT            ; off, the wants taken
+SF3:    LD      A,1
+        LD      (SFDREW),A
+        CALL    LIFT            ; off, the wants taken
         CALL    WSTN
         EX      DE,HL
         CALL    SSTN
@@ -217,6 +221,12 @@ SF9:    INC     C
         LD      A,C
         CP      SEATS
         JR      NZ,SF1
+        LD      A,(SFDREW)
+        OR      A
+        RET     Z
+        LD      HL,(NDRAWS)
+        INC     HL
+        LD      (NDRAWS),HL
         RET
 
 ; SPRON: bomber C on as its record HL says (x, y, frame), the record's

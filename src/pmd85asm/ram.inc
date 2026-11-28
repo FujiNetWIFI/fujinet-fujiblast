@@ -226,9 +226,10 @@ CLEN    EQU     80
 ; a screen's own, or a step's (never two at once)
         VAR     WORK,80
 ; the rigs' pass counters (tools/pmd85/arena.py reads _pmd_passes and the
-; draws after it)
+; draws after it: the passes that moved a bomber)
         PUBLIC  _pmd_passes
 _pmd_passes: DEFS 2
         VAR     NDRAWS,2
+        VAR     SFDREW,1        ; SPRFLUSH: a bomber moved
 
         SECTION code_user

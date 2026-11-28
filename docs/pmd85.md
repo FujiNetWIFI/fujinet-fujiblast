@@ -136,6 +136,15 @@ In the arena with four players (the start of a round is the busiest), a
 pass takes 30-40 ms and the arena is drawn 7-10 times a second; it was 50 ms
 and 6 before the link's decoding went to asm.
 
+The asm client (`src/pmd85asm`) has its counters always; arena.py's head
+says how to build it for the rig. Its draws are the passes that moved a
+bomber. With four walking a pass takes 50-55 ms, and nearly every one
+draws: 18-19 a second, twice the C client's. With fewer walking it reaches
+38 passes and 25 draws a second. The time goes to the bombers (a quarter:
+shifting them into their kept bytes, XORing them on and off), the tiles (a
+fifth: the blit `CBL` a tenth, the fuses' animation 5%), the link's decoding
+(a tenth), and the HUD and the powers panel (6%).
+
 ### The asm client's offline scenes
 
 A test build of the asm client starts in a scene instead of the title, on
