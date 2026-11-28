@@ -30,28 +30,6 @@ PFC_MONO EQU    1
 PFC_RGBM EQU    2
 PFC_ACE EQU     3
 
-; ---- test_check, then the keys -------------------------------------------------
-; BOOT: a rig pokes TESTHK[0] = 5AH (scene in [2], its argument in [3])
-; within 20 frames of seeing [1] = C3H: A = 1. Else the keys read: A = 0.
-BOOT:   LD      A,0C3H
-        LD      (TESTHK+1),A
-        LD      A,20
-        LD      (RCOUNT),A
-BT1:    CALL    FRAME
-        LD      A,(TESTHK)
-        CP      5AH
-        JR      Z,BT2
-        LD      HL,RCOUNT
-        DEC     (HL)
-        JR      NZ,BT1
-        CALL    AKLOAD
-        XOR     A
-        RET
-BT2:    LD      A,0A5H
-        LD      (TESTHK),A
-        LD      A,1
-        RET
-
 ; ---- the appkeys ------------------------------------------------------------------
 ; AKREAD: key B into fb_akbuf: A = its length (Z: none, or it failed).
 ; Clobbers everything.

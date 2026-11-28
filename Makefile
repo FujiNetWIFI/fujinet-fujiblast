@@ -344,10 +344,11 @@ astrocade-rig:
 # The Astrocade's client transcribed to 8080 on the C client's PMD 85 layer:
 # src/pmd85asm/build.sh, zcc +pmd85 (r2r/pmd85asm/fujiblst.ptp), with the
 # C client's fujinet-lib (fetched into _cache here, as `make pmd85` does).
-# SERVER= as for the others.
+# SERVER= as for the others. TEST_SCENE=n (TEST_ARG=, TEST_CMODE=): an offline
+# scene built in (src/pmd85asm/test.inc), r2r/pmd85asm/fujiblst-scene.ptp.
 pmd85asm:
 	@PLATFORM=pmd85 CACHE_DIR=_cache mekkogx/fnlib.py $(FUJINET_LIB) >/dev/null
-	$(if $(SERVER),DEFSRV=$(SERVER)) bash src/pmd85asm/build.sh
+	$(if $(SERVER),DEFSRV=$(SERVER)) $(if $(TEST_SCENE),TEST_SCENE=$(TEST_SCENE) TEST_ARG=$(or $(TEST_ARG),0) TEST_CMODE=$(or $(TEST_CMODE),0)) bash src/pmd85asm/build.sh
 
 # ---- Fairchild Channel F (the FujiNet cartridge) -------------------------------
 # F8 assembly (Macroassembler AS), not mekkogx: src/channelf/build.sh builds

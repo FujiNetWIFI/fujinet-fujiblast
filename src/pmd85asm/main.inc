@@ -8,7 +8,10 @@
 
 ; ---- the start ----------------------------------------------------------------
 MAININIT:
-        CALL    BOOT            ; the rigs' test hook, the appkeys
+        IF      TESTSC
+        JP      TSTART          ; a test build: its offline scene (test.inc)
+        ENDIF
+        CALL    AKLOAD          ; the appkeys
         CALL    TITLE
         LD      A,(MYNAME)      ; no name: ask, and keep it
         OR      A
@@ -43,13 +46,16 @@ TABLE:  CALL    JOIN            ; the room kept, "JOINING", the socket
         OR      A
         JP      Z,TNOANS
         CALL    NHELLO          ; the link's counters, the state zeroed, HELLO
-        XOR     A
+TABLE2: XOR     A               ; (a test scene comes in here)
         LD      (SHOWN),A
 MAINLP: CALL    FRAME
         LD      HL,(_pmd_passes)
         INC     HL
         LD      (_pmd_passes),HL
         CALL    NSTEP           ; the link's step: NEVT
+        IF      TESTSC
+        CALL    TTICK           ; the scene's own (the blasts, the walkers)
+        ENDIF
         LD      A,(NEVT)
         AND     EV_ERROR
         JP      NZ,TERR

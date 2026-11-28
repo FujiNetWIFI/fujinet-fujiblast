@@ -11,6 +11,7 @@
 ; appkeys. Built by src/pmd85asm/build.sh with zcc +pmd85 (its start-up
 ; sets the stack and calls _main).
 
+        INCLUDE "testcfg.inc"
         INCLUDE "proto.inc"
         INCLUDE "artequ.inc"
         INCLUDE "equ.inc"
@@ -81,3 +82,7 @@
         INCLUDE "mifmus.inc"
         INCLUDE "colour.inc"
         INCLUDE "colart.inc"
+        IF      TESTSC
+        INCLUDE "test.inc"
+        INCLUDE "canned.inc"
+        ENDIF

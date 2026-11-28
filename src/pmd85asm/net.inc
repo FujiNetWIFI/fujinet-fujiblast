@@ -75,12 +75,14 @@ NH1:    LD      (HL),0
 ; JOIN_WAIT jiffies is EV_NOANS.
 NSTEP:  XOR     A
         LD      (NEVT),A
+        IF      TESTSC
         LD      A,(FLAGS)       ; a test scene: nothing comes or goes
         AND     FL_TEST
         JR      Z,NS0
         XOR     A
         LD      (TXF),A
         RET
+        ENDIF
 NS0:    LD      A,(NLINK)
         AND     NL_LINK
         JR      NZ,NS1

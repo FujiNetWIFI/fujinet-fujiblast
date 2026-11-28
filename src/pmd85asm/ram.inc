@@ -40,7 +40,15 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     T1,1
         VAR     T2,1
         VAR     T3,1
-        VAR     TESTHK,4        ; the rigs' offline scenes (src/test.c's test_hook)
+        IF      TESTSC
+        VAR     TSTC,2          ; test.inc: the passes, the blasts
+        VAR     WKP,1           ;  the walkers: where (0-160), going back,
+        VAR     WKB,1
+        VAR     WKT,1           ;  passes to the rows' blast, our way,
+        VAR     WKD,1
+        VAR     WKON,1          ;  the rows on fire, the next sound
+        VAR     WKSN,1
+        ENDIF
 
 ; ---- text ------------------------------------------------------------------------------
         VAR     TXST,1          ; the style (ST_*)

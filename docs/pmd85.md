@@ -135,6 +135,25 @@ In the arena with four players (the start of a round is the busiest), a
 pass takes 30-40 ms and the arena is drawn 7-10 times a second; it was 50 ms
 and 6 before the link's decoding went to asm.
 
+### The asm client's offline scenes
+
+A test build of the asm client starts in a scene instead of the title, on
+`src/test.c`'s canned state with no FujiNet or server
+(`src/pmd85asm/test.inc`; the regular build has none of it):
+
+```sh
+make pmd85asm TEST_SCENE=5                    # r2r/pmd85asm/fujiblst-scene.ptp
+make pmd85asm TEST_SCENE=1 TEST_ARG=0x31 TEST_CMODE=1   # kick, speed 3, ColorACE
+```
+
+1 the arena, our bomber walked by the keys (`TEST_ARG`: b0 kick, b1 glove,
+b4-6 speed), a blast in the top lane every 240 passes; 2 the waiting room;
+3 a round's end; 4 the game's end; 5 four walking, two rows blasting every
+60 passes, for timing (`TEST_ARG` 1: a sound every 20 passes); 6 every
+sound and jingle in turn (`TEST_ARG` 1: on the MIF 85). `TEST_CMODE`: 0
+mono, 1 ColorACE, 2 RGBM. In `pmd85-headless` the passes are
+`mem _pmd_passes 2`.
+
 ### Without the PMD 85: z88dk-ticks
 
 `tools/pmd85/rig.py` runs a build in z88dk-ticks (a bare 8080) and saves its
