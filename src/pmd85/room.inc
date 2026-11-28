@@ -498,7 +498,11 @@ RF2:    LD      A,(ST+OFF_TIMER)
         LD      HL,RESTMR
         CP      (HL)
         RET     Z
+        LD      B,(HL)
         LD      (HL),A
+        LD      A,B             ; the first: the line, its number's place
+        CP      NONE
+        JR      NZ,RF4
         LD      D,192
         LD      B,8
         CALL    CLRL
@@ -510,9 +514,19 @@ RF2:    LD      A,(ST+OFF_TIMER)
 RF3:    LD      DE,192*256+8
         LD      C,ST_FULL
         CALL    TXTAT
+        LD      A,E
+        LD      (RESTXE),A
+RF4:    LD      A,(RESTXE)      ; then only the number (15-0: below 10 a
+        LD      E,A             ;  space after it, over a 1 of 10-15)
+        LD      D,192
+        LD      BC,ST_FULL      ; (B 0: not BIG)
         LD      A,(RESTMR)
-        LD      B,0
-        JP      NUMAT
+        CALL    NUMAT           ; (E past it: TXTAT's)
+        LD      A,(RESTMR)
+        CP      10
+        RET     NC
+        LD      HL,SSPACE
+        JP      TXTAT
 
 SROOM:  DB      "ROOM ",0
 SKEYS:  DB      "K0: LEAVE    M: SOUND",0
@@ -531,3 +545,4 @@ SSUDDEN: DB     "SUDDEN DEATH",0
 SRROUND: DB     "ROUND ",0
 SNEXT:  DB      "NEXT ROUND IN ",0
 SBACK:  DB      "BACK TO THE ROOM IN ",0
+SSPACE: DB      " ",0

@@ -153,6 +153,7 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     RESFIN,1        ; the trophies: the game's end?
         VAR     RESSEAT,1       ;  the winner
         VAR     RESROW,4        ;  each seat's row (0 none)
+        VAR     RESTXE,1        ;  the timer's byte (after its text)
         VAR     RESTMR,1        ;  the timer shown
         VAR     SEL,1           ; a menu's choice
         VAR     NSEL,1          ;  of how many
