@@ -7,7 +7,7 @@ ColorACE or RGBM monitor, and plays on the beeper or a MIF 85. The client is
 (`src/astrocade`) transcribed routine for routine, on the PMD 85's own screen,
 keyboard, clock and sound. The server and the protocol are the other ports'.
 
-![PMD 85 title, waiting room, arena and results](pmd85-preview.png)
+![PMD 85 title, waiting room, arena and results, in mono and on a ColorACE](pmd85-preview.png)
 
 ## Build
 
