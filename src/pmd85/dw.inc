@@ -1,5 +1,5 @@
 ; dw.inc -- the N: socket's exchanges over DriveWire on the Becker port
-; (status 3EH, data 3FH): src/pmd85/nstrans.c's dw_call. A command
+; (status 3EH, data 3FH), as the CoCo's link does it. A command
 ; (OP_NET, the unit, the command, its aux big-endian; a WRITE's bytes
 ; after it) and the fetch of its answer (GET_RESPONSE: n bytes;
 ; SEND_ERROR: one, 1 is SUCCESS) go out together -- the FujiNet answers

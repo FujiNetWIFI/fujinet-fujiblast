@@ -1,6 +1,6 @@
 ; test.inc -- the rigs' offline scenes (src/test.c), in a test build only:
-; `make pmd85asm TEST_SCENE=n [TEST_ARG=a] [TEST_CMODE=m]` (build.sh's
-; testcfg.inc: TESTSC, TESTARG, TESTCM; r2r/pmd85asm/fujiblst-scene.*). It
+; `make pmd85 TEST_SCENE=n [TEST_ARG=a] [TEST_CMODE=m]` (build.sh's
+; testcfg.inc: TESTSC, TESTARG, TESTCM; r2r/pmd85/fujiblst-scene.*). It
 ; starts in the scene, no FujiNet asked: the state is test.c's canned one
 ; (canned.inc, tools/astro/mkcanned.py), the link quiet (FL_TEST: NSTEP
 ; brings nothing), and the main loop runs the table's screens, TTICK its

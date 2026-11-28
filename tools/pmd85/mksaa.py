@@ -4,14 +4,14 @@
 The effects and jingles of the Adam's SN76489 and the MSX's AY-3-8910
 (src/tms9918/tunes.h: a divisor 111861/Hz, 60 Hz frames, an attenuation
 0-15, NOISE(c) its rate in bits 0-1), as notes for the SAA1099
-(src/pmd85asm/saa.inc), 4 bytes each:
+(src/pmd85/saa.inc), 4 bytes each:
 
   frames      60 Hz jiffies (0: the end, the whole record 0)
   octave      0-7; bit 7 a noise note, its rate (0-2) in bits 0-1
   offset      the tone's 0-255: f = (15625 << octave) / (511 - offset)
   amplitude   left in bits 0-3, right in bits 4-7 (15 - attenuation)
 
-SAATAB lists them in SNDTAB's order (src/pmd85asm/sound.inc): the effects
+SAATAB lists them in SNDTAB's order (src/pmd85/sound.inc): the effects
 (tunes.h fx), then the jingles (mus).
 """
 import os, re, sys

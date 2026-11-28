@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkmus_pmd85.py -- FujiBlast's in-play music (music/play.txt, tools/mus.py)
-for the MIF 85's SAA1099 (src/pmd85asm/saa.inc): three voices, the channels
+for the MIF 85's SAA1099 (src/pmd85/saa.inc): three voices, the channels
 the jingles (0) and the effects (1) leave free.
 
   voice 2, channel 2   ch1's bass and kick (a falling thump)

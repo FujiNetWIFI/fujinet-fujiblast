@@ -18,15 +18,6 @@
 #include "amiga/perf.h"
 static uint16_t move_clock;
 static uint8_t turn_stick, turn_priority;
-#elif defined(PLAT_WALK_ELAPSED)
-/* (a platform whose passes can take several jiffies, the PMD 85's: our
- * bomber steps once for each jiffy gone by, so it walks at the speed the
- * server and the others do; at most WALK_MAX_STEPS a pass, so a stall is no
- * jump) */
-#define WALK_MAX_STEPS 6
-static uint16_t move_clock;
-static uint8_t pass_jiffies;            /* this pass's: the deaths' clocks too */
-#define PASS_JIFFIES pass_jiffies
 #endif
 #ifndef PASS_JIFFIES
 #define PASS_JIFFIES 1                  /* a pass is a jiffy */
@@ -163,8 +154,6 @@ void play_enter(void)
 #ifdef __AMIGA__
     move_clock = frame_count;
     turn_stick = 0;
-#elif defined(PLAT_WALK_ELAPSED)
-    move_clock = frame_count;
 #endif
     gfx_begin();
     gfx_arena();
@@ -380,12 +369,6 @@ void play_frame(void)
 #ifdef __AMIGA__
     uint16_t requested = (uint16_t)(frame_count - move_clock);
     uint8_t steps = amiga_elapsed_ticks(frame_count, &move_clock);
-#elif defined(PLAT_WALK_ELAPSED)
-    uint16_t steps = frame_count - move_clock;
-    move_clock = frame_count;
-    if (steps > WALK_MAX_STEPS)
-        steps = WALK_MAX_STEPS;
-    pass_jiffies = (uint8_t)steps;
 #endif
 
     me = my_seat != NONE && ALIVE(my_seat) && st[OFF_PHASE] == PH_PLAY;
@@ -394,9 +377,6 @@ void play_frame(void)
         amiga_perf_steps(requested, steps);
         /* NIO calls can span display frames; walk in logical 60Hz steps. */
         while (steps--)
-            moved |= try_dirs(PL(my_seat, P_SPEED));
-#elif defined(PLAT_WALK_ELAPSED)
-        for (; steps; --steps)
             moved |= try_dirs(PL(my_seat, P_SPEED));
 #else
         moved = try_dirs(PL(my_seat, P_SPEED));

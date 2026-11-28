@@ -2,7 +2,7 @@
 """mkcolart.py GFXDATA.C OUT.INC -- the PMD 85 asm client's colour-mode art.
 
 From the mono art (gen/pmd85/gfxdata.c, tools/mkgfx_pmd85.py's), the tiles as
-the asm client draws them in every mode (src/pmd85asm: TILEART, 32 bytes a
+the asm client draws them in every mode (src/pmd85: TILEART, 32 bytes a
 frame, only those drawn and each once; TANIM, tile_anim's layout, a tile's
 frame by phase; WALLC the border's 8 lines). The modes colour them (colour.inc
 TCOL: mono half bright or full, ColorACE, RGBM):

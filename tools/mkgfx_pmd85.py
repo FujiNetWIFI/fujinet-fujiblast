@@ -21,10 +21,10 @@ tiles are drawn by hand instead (HAND_TILES: the trophy).
   spr_gfx     the bombers (gfx/pmd85/sprites.png: 12x16 cells in
               artlayout's SPRITES order, drawn from gfx/sprites.png's 8x16
               with the middle two columns doubled, the visor dark with eyes
-              in it; edited by hand), a frame 16 lines of d0, d1, the lit dots (gfxa.asm XORs them on:
+              in it; edited by hand), a frame 16 lines of d0, d1, the lit dots (spr.inc XORs them on:
               the visor is dark because the floor is), each 6 dots v stored
               as its place in a page of video RAM's hidden columns,
-              (v >> 4) * 64 + 48 + (v & 15): gfxa.asm shifts them to the dot
+              (v >> 4) * 64 + 48 + (v & 15): spr.inc shifts them to the dot
               they start on by tables kept there
 Identical tile frames are stored once.
   font_gfx    text: 64 glyphs (ASCII 32-95), 8 lines of 6 dots
@@ -202,7 +202,7 @@ def sprites():
 
 
 def hidden_place(v):
-    """6 dots v -> its place in a page of hidden columns (gfxa.asm)."""
+    """6 dots v -> its place in a page of hidden columns (spr.inc)."""
     return (v & 0x30) << 2 | 0x30 | (v & 15)
 
 

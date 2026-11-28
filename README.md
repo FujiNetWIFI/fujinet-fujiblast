@@ -22,7 +22,7 @@ FujiBlast is a bomb-maze game for two to four players over FujiNet. It runs on:
 - the Sega Master System, with the FujiNet SMS cartridge;
 - the Heathkit H89, under CP/M or HDOS;
 - the RCA Studio II, with the FujiNet cartridge (protocol 2);
-- the Tesla PMD 85 (models 1, 2, 2A and 3), with the FujiNet on its Becker port, in mono — [build and run](docs/pmd85.md).
+- the Tesla PMD 85 (models 1, 2, 2A and 3), with the FujiNet on its Becker port, in mono or colour (ColorACE, RGBM), with a MIF 85 for music — [build and run](docs/pmd85.md).
 
 All are played with a joystick (the Intellivision's hand controller, the Arcadia's disc, the Astrocade's handle, the Channel F's hand controller, the ColecoVision's stick, the 7800's, the 5200's; the Studio II's keypads); the Amiga, the Apple, the PC, the Adam and the MSX take the keyboard too, and the Odyssey 2's keyboard types a name. The PMD 85 is played on its keyboard.
 
@@ -69,7 +69,7 @@ All the art and music are original. `gfx/*.png` is the master sheet that every p
 | `src/nes/` | The Nintendo NES client: cc65 on an MMC3 image for the FujiNet NES cartridge, a name table of 8x8 cells at 2 bits a pixel with the status bar split by the scanline interrupt, two 8x16 sprites a bomber, the APU, the cartridge's mailbox. |
 | `src/h89/` | The Heathkit H89 client: z88dk and zsdcc for CP/M or HDOS, the H19 terminal's characters sent by difference over its 9600-baud line, the H89-ESP32 card's 82C55, the hot paths in Z80 assembly. |
 | `src/sms/` | The Sega Master System client: z88dk and zsdcc, Mode 4 (4 bits a pixel, two 16-colour palettes) in the Adam's 32x24 layout, four 8x8 sprites a bomber, the SN76489, the frame interrupt as the clock, the cartridge's mailbox. |
-| `src/pmd85/` | The Tesla PMD 85 client: z88dk's sccz80 and 8080 assembly, the 288x256 bitmap in mono (tiles blitted, the bombers XORed on, shifted by tables kept in video RAM's hidden columns), the keyboard scanned whole, the 8253 polled for the clock, the beeper (the clock and beeper from the Fuji Battleship port), the FujiNet's DriveWire on the Becker port driven by hand (the CoCo's link). |
+| `src/pmd85/` | The Tesla PMD 85 client: the Astrocade's client again in 8080 assembly (z88dk-z80asm), the 288x256 bitmap in mono, ColorACE or RGBM (tiles blitted, the bombers XORed on, shifted by tables kept in video RAM's hidden columns), the keyboard scanned whole, the 8253 polled for the clock, the beeper (the clock and beeper from the Fuji Battleship port) or a MIF 85's SAA1099, the FujiNet's DriveWire on the Becker port driven by hand (the CoCo's link). |
 | `src/studio2/` | The RCA Studio II client: the C client again in CDP1802 assembly; the cart draws (protocol 2's graphics layer: the tiles stamped into its background, the bombers and bombs in flight its sprites), the state in the cart's RAM, the cartridge's mailbox. |
 | `docs/PROTOCOL.md` | The wire protocol and the state layout. |
 | `tools/` | The art converter and the emulator rigs. |

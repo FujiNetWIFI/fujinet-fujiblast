@@ -1,8 +1,8 @@
 ; room.inc -- the screens at a table besides the arena (src/screens.c):
 ; the waiting room, the trophies after a round and after the game. Which
-; one is SHOWN's (main.inc). The Astrocade's p_room.inc for the logic, the
-; C client's PMD 85 layout: each seat's BIG rows in its own style (SEATST),
-; its bomber at dot 12 beside its name.
+; one is SHOWN's (main.inc). The Astrocade's p_room.inc for the logic; the
+; PMD 85's layout: each seat's BIG rows in its own style (SEATST), its
+; bomber at dot 12 beside its name.
 
 SEATST: DB      ST_FULL,ST_HALF,ST_INV,ST_HINV
 ; (SEATSTC, a colour mode's: colour.inc's)

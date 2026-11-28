@@ -1,9 +1,9 @@
-; sound.inc -- the beeper (src/pmd85/beep.asm, the C client's): the C
-; client's effects and jingles (src/pmd85/sound.c), step for step.
+; sound.inc -- the beeper (beep.asm, the Fuji Battleship port's): the
+; effects and jingles as steps of tone and noise. (The MIF 85: saa.inc.)
 ;
 ; The PMD 85 has one speaker line and no interrupt: PC2 of the system 8255,
 ; toggled by the CPU (PC0 and PC1 only gate fixed 1 kHz and 4 kHz tones).
-; So a sound holds the CPU while it plays, as in the C client: the effects
+; So a sound holds the CPU while it plays: the effects
 ; are blips of 5-36 ms, the jingles come where the game waits anyway (the
 ; title, the countdown, the results), and there is no round loop (LOOP's
 ; SNDLP is kept for a sound that could play one). beep.asm calls pmd_tick
@@ -19,7 +19,7 @@
 ; before every step here; no step is longer than ~21 ms.
 
 ; a step: a tone of hz for ms, or noise at rate (under 50: higher rumbles)
-; for ms, in beep.asm's loops (~1750 cycles a ms: sound.c's sums)
+; for ms, in beep.asm's loops (~1750 cycles a ms)
 TONE    MACRO   hz,ms
         DW      36458/hz-8, (hz/10)*ms/50
         ENDM

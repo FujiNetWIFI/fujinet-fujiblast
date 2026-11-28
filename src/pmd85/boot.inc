@@ -270,7 +270,7 @@ SC1:    XOR     A
 ; SOPEN: the socket "N:TCP://host:port/" (read and write) -- from key
 ; 0x10 (FL_ROOM), else DEFSPEC; a STATUS says it is connected (a failed
 ; open answers fine), and a lone 0 ends whatever came before, so our
-; first frame is clean (nstrans.c's nst_open). A = 1 open (NLINK), 0 not.
+; first frame is clean. A = 1 open (NLINK), 0 not.
 SOPEN:  CALL    SCLOSE
         LD      A,(FLAGS)
         AND     FL_ROOM

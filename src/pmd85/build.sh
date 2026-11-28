@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # build.sh -- FujiBlast for the Tesla PMD 85 in 8080 assembly
-# (src/pmd85asm/fujiblst.asm): r2r/pmd85asm/fujiblst.ptp and .bin.
+# (src/pmd85/fujiblst.asm): r2r/pmd85/fujiblst.ptp and .bin.
 #
-#   src/pmd85asm/build.sh               (z88dk on the PATH)
+#   src/pmd85/build.sh                  (z88dk on the PATH; `make pmd85`)
 #   OUT=dir R2R=dir                     where the objects and the program go
 #   DEFSRV=host:port                    the server without the lobby's key
 #                                       (default gen/server, never rewritten here)
@@ -11,33 +11,34 @@
 #                                       fujiblst-scene.ptp and .bin instead
 #
 # zcc +pmd85 links it: its start-up (the stack at REGISTER_SP, then _main),
-# the C client's PMD 85 asm (src/pmd85: the clock, the keyboard and Becker
-# port, the drawing core, the beeper), its art (gen/pmd85/gfxdata.c, made by
-# `make gen-pmd85`, less the tiles: colart.inc's) and fujinet-lib 5.1.0 for the PMD 85 (the socket's open
-# and close, the appkeys, through fnlib.c's fastcalls; `make pmd85asm` fetches
-# it into _cache).
+# the hardware layer beside it (timer.asm the clock, pmdio.asm the keyboard
+# and Becker port, gfxa.asm the blits and glyphs, beep.asm the beeper), the
+# art (gen/pmd85/gfxdata.c, made by `make gen-pmd85`, less the tiles:
+# colart.inc's) and fujinet-lib 5.1.0 for the PMD 85 (the socket's open and
+# close, the appkeys, through fnlib.c's fastcalls; `make pmd85` fetches it
+# into _cache).
 #
-# `make pmd85asm SERVER=host:port` rewrites gen/server like every target;
-# DEFSRV=host:port bash src/pmd85asm/build.sh doesn't (the rigs' way).
+# `make pmd85 SERVER=host:port` rewrites gen/server like every target;
+# DEFSRV=host:port bash src/pmd85/build.sh doesn't (the rigs' way).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 TEST_SCENE="${TEST_SCENE:-0}"
 NAME=fujiblst
 [ "$TEST_SCENE" != 0 ] && NAME=fujiblst-scene
-OUT="${OUT:-$ROOT/build/$( [ "$TEST_SCENE" != 0 ] && echo pmd85asm-scene || echo pmd85asm )}"
-R2R="${R2R:-$ROOT/r2r/pmd85asm}"
+OUT="${OUT:-$ROOT/build/$( [ "$TEST_SCENE" != 0 ] && echo pmd85-scene || echo pmd85 )}"
+R2R="${R2R:-$ROOT/r2r/pmd85}"
 FNLIB="$ROOT/_cache/fujinet-lib/5.1.0-pmd85"
 mkdir -p "$OUT" "$R2R"
 OUT="$(cd "$OUT" && pwd)"
 
 make -s -C "$ROOT" gen-pmd85 >/dev/null
-[ -f "$FNLIB/fujinet-pmd85-5.1.0.lib" ] || { echo "build.sh: no fujinet-lib in $FNLIB (make pmd85asm fetches it)" >&2; exit 1; }
+[ -f "$FNLIB/fujinet-pmd85-5.1.0.lib" ] || { echo "build.sh: no fujinet-lib in $FNLIB (make pmd85 fetches it)" >&2; exit 1; }
 
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/src/proto.h" "$OUT/proto.inc"
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/gen/pmd85/gfxcodes.h" "$OUT/artequ.inc"
 python3 "$ROOT/tools/pmd85/mkcolart.py" "$ROOT/gen/pmd85/gfxdata.c" "$OUT/colart.inc"
-# the C client's art less the tiles, the border and the logo, which
+# mkgfx_pmd85.py's art less the tiles, the border and the logo, which
 # colart.inc's TILEART, TANIM, WALLC and LOGOM replace
 python3 - "$ROOT/gen/pmd85/gfxdata.c" "$OUT/gfxdata.c" <<'PY'
 import re, sys
@@ -68,6 +69,6 @@ zcc +pmd85 -m -create-app \
     -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_FOPEN_MAX=0 -pragma-define:CLIB_OPEN_MAX=0 \
     -pragma-define:CLIB_EXIT_STACK_SIZE=0 -pragma-define:CRT_ENABLE_COMMANDLINE=0 \
     -pragma-redirect:fputc_cons=_pmd_nocons -pragma-define:REGISTER_SP=0x8000 \
-    fujiblst.asm "$ROOT"/src/pmd85/{gfxa,pmdio,timer,beep}.asm gfxdata.c -I"$ROOT/gen/pmd85" \
+    fujiblst.asm "$HERE"/{gfxa,pmdio,timer,beep}.asm gfxdata.c -I"$ROOT/gen/pmd85" \
     "$HERE/fnlib.c" -I"$FNLIB" -L"$FNLIB" -lfujinet-pmd85-5.1.0.lib -o "$R2R/$NAME.bin"
 python3 "$ROOT/tools/pmd85/memcheck.py" "$R2R/$NAME.map" 0x7D00

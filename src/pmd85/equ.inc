@@ -8,8 +8,7 @@
 ; ---- the screen ------------------------------------------------------------------
 ; Video RAM C000H-FFFFH: 256 lines of 64 bytes, 48 shown; a byte is six
 ; dots, bit 0 the leftmost, bits 6-7 the attribute. The game's screen is a
-; window of 40 bytes by 200 lines (25 rows of 8) at byte 4, line 28 (the C
-; client's src/pmd85/pmd85.h).
+; window of 40 bytes by 200 lines (25 rows of 8) at byte 4, line 28.
 VRAM    EQU     0C000H
 WXB     EQU     4               ; the window's first byte
 WYT     EQU     28              ;  and line

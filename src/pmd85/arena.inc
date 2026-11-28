@@ -1,7 +1,7 @@
 ; arena.inc -- the arena as a new state draws it (src/play.c play_enter,
-; play_state, hud, stats_draw; the Astrocade's p_arena.inc), laid out as
-; the C client lays it out (src/pmd85/gfx.c); its frame (walking, bombs,
-; the bombers) is play.inc's.
+; play_state, hud, stats_draw; the Astrocade's p_arena.inc), laid out for
+; the PMD 85's window as below; its frame (walking, bombs, the bombers) is
+; play.inc's.
 ;
 ; The screen: the HUD on row 0 in BIG characters (each seat's name and
 ; wins in its style, the clock between); a 4-line wall; 13 x 11 tiles of 2
@@ -876,7 +876,7 @@ STADD:  DB      0,0,1,0,0
 STMASK: DB      0FFH,0FFH,0FFH,PF_KICK,PF_GLOVE
 
 ; GSTAT: power C (0-4) with value T1: its icon at byte 2, line 14 + 24 C
-; (kick, glove: only when had), the count at bytes 5-6 (gfx.c gfx_stat).
+; (kick, glove: only when had), the count at bytes 5-6.
 ; Clobbers A, BC, DE, HL.
 GSTAT:  LD      A,C
         ADD     A,A

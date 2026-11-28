@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """profile.py -- a profile from pmd85-headless --profile-out (ADDR T-STATES
-lines) by routine: each address goes to the symbol at or below it in the
+lines) by label: each address goes to the symbol at or below it in the
 build's z88dk map, and a sccz80 local label (i_NN) to the C function the map
-says it is in. Library and asm routines keep their own names.
+says it is in (fnlib.c, fujinet-lib). The asm client's inner labels (SB1,
+SX1) count apart from their routine's.
 
     python3 tools/pmd85/profile.py PROFILE.txt r2r/pmd85/fujiblst.map [N]
 """

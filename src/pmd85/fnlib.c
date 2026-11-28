@@ -1,5 +1,5 @@
 /*
- * fnlib.c -- what the asm client (src/pmd85asm) takes from fujinet-lib: the
+ * fnlib.c -- what the PMD 85 client takes from fujinet-lib: the
  * socket's open and close, the appkeys. Each a fastcall of one argument,
  * so the asm calls them with HL set. A key below 80H is the lobby's
  * (creator 1, app 1: the name, the server); 80H up is FujiBlast's own,

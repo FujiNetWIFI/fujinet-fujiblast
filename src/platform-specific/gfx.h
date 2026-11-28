@@ -84,14 +84,6 @@ extern uint8_t w_on[4], w_x[4], w_y[4], w_fr[4], w_seat[4], w_big[4];
 extern uint8_t w_on[4], w_x[4], w_y[4], w_fr[4], w_seat[4];
 #define spr_arena(n, x, y, frame, seat) \
     (w_on[n] = 1, w_x[n] = (x), w_y[n] = (y), w_fr[n] = (frame), w_seat[n] = (seat))
-#elif defined(__PMD85__)
-/* The PMD 85's sets the bomber's wants too (src/pmd85/gfx.c): sccz80 would
- * push five arguments for each seat every pass. An arena unit is 3/4 of a
- * dot (a tile is 16 units, 12 dots); 54, 12: the arena's first dot, line. */
-extern uint8_t w_st[20];        /* on, x, y, frame, seat: 4 of each */
-#define spr_arena(n, x, y, frame, seat) \
-    (w_st[n] = 1, w_st[4 + (n)] = 54 + (x) - ((x) >> 2), w_st[8 + (n)] = 12 + (y), w_st[12 + (n)] = (frame), \
-     w_st[16 + (n)] = (seat))
 #elif defined(__ATARI7800__)
 /* The 7800's sets the bomber's wants itself too (src/atari7800/gfx.c): in
  * the arena MARIA leaves the 6502 too little time for a call of five

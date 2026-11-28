@@ -3,13 +3,14 @@
 ; The Bally Astrocade's Z80 client (src/astrocade) transcribed: its logic
 ; and link, routine for routine and name for name (z88dk-z80asm -m8080
 ; takes its zmac syntax and makes the 8080's own of jr, djnz, ldir, sbc hl
-; and the 16-bit loads), on the PMD 85's own layer: the C client's
-; src/pmd85 asm (the 8253 clock, the keyboard and Becker port, the drawing
-; core, the beeper) and its art (gen/pmd85/gfxdata.c). The PMD 85's 32K is
-; flat: the Astrocade's pages are plain modules here, its mailbox the
-; DriveWire link. fujinet-lib opens and closes the socket and does the
-; appkeys. Built by src/pmd85asm/build.sh with zcc +pmd85 (its start-up
-; sets the stack and calls _main).
+; and the 16-bit loads), on the PMD 85's own layer, kept from the C client
+; this replaced (timer.asm the 8253 clock, pmdio.asm the keyboard and Becker
+; port, gfxa.asm the blits and glyphs, beep.asm the beeper), with the art
+; of tools/mkgfx_pmd85.py (gen/pmd85/gfxdata.c). The PMD 85's 32K is flat:
+; the Astrocade's pages are plain modules here, its mailbox the DriveWire
+; link. fujinet-lib opens and closes the socket and does the appkeys. Built
+; by build.sh (`make pmd85`) with zcc +pmd85 (its start-up sets the stack
+; and calls _main).
 
         INCLUDE "testcfg.inc"
         INCLUDE "proto.inc"
@@ -34,14 +35,10 @@
         EXTERN  _g_blit
         EXTERN  _g_fill
         EXTERN  _g_val
-        EXTERN  _cell_gfx
-        EXTERN  _g_sdraw
-        EXTERN  _g_sxor
         EXTERN  _g_at
         EXTERN  _g_shift
         EXTERN  _g_x
         EXTERN  _g_y
-        EXTERN  _g_buf
         EXTERN  _spr_gfx
         EXTERN  _tile_gfx
         EXTERN  _tile_anim

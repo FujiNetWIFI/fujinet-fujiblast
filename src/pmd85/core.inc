@@ -154,7 +154,8 @@ IP1:    LD      A,C
         RET
 
 ; pmd_kscan's key numbers (column * 5 + bit) as keys (fujinet-lobby's PMD 85
-; table, unshifted, in capitals; src/pmd85/input.c's): 0 the rest
+; table, unshifted, in capitals): 0 the rest. The keys that walk are
+; pmdio.asm's (_pmd_dir).
 KEYS:   DB      K_CLR,"1QA "
         DB      0,"2WSY"
         DB      0,"3EDX"
@@ -172,8 +173,8 @@ KEYS:   DB      K_CLR,"1QA "
         DB      0,0,0,0,K_ENT           ; 14: CLR RCL RIGHT ->| EOL
 
 ; ---- the screen -----------------------------------------------------------------------
-; GFXINIT: video RAM cleared, all of it, and g_sdraw's shift tables built
-; in its hidden columns (src/pmd85/gfx.c's gfx_init): for shift s, value v's
+; GFXINIT: video RAM cleared, all of it, and the bombers' shift tables
+; built in its hidden columns (spr.inc's SBUILD): for shift s, value v's
 ; place in pages TBLPG + 2s, ((v & 30H) << 2) | 30H | (v & 15), holds the
 ; low 6 bits of v << s, the next page the rest.
 TBLPG   EQU     0C0H

@@ -1,6 +1,6 @@
 ; menu.inc -- the title, the name, the rooms (src/menus.c; the Astrocade's
-; p_menu.inc for the logic, the C client's PMD 85 layout: text row r is
-; window line 8r, a BIG row's column c is byte 2c).
+; p_menu.inc for the logic; the PMD 85's layout: text row r is window
+; line 8r, a BIG row's column c is byte 2c).
 
 ; ---- the title ----------------------------------------------------------------------
 ; TITLE: the logo, FOR FUJINET, the four bombers walking along line 96,

@@ -4,17 +4,14 @@ server: how many passes and draws a second it manages, and where the time
 goes.
 
     make server
-    make pmd85 CFLAGS_EXTRA=-DPMD85_STATS SERVER=localhost:9911
-    python3 tools/pmd85/arena.py [r2r/pmd85/fujiblst] [--shots DIR] [--seconds S]
+    DEFSRV=localhost:9911 OUT=/tmp/ar/gen R2R=/tmp/ar bash src/pmd85/build.sh
+    python3 tools/pmd85/arena.py [/tmp/ar/fujiblst] [--shots DIR] [--seconds S]
                                  [--keep-profile FILE]
 
-(the pass counters, and the rig's own server; SERVER is remembered in
-gen/server, so give the usual one again at the next build). The asm client
-always has its counters (its draws: the passes that moved a bomber); build
-it for the rig without touching gen/server:
-
-    DEFSRV=localhost:9911 OUT=/tmp/ar/gen R2R=/tmp/ar bash src/pmd85asm/build.sh
-    python3 tools/pmd85/arena.py /tmp/ar/fujiblst
+(a build for the rig's own server, made without touching gen/server; the
+default is r2r/pmd85/fujiblst, which must then have been built with
+SERVER=localhost:9911). The counters are always in: _pmd_passes, and after
+it the draws, the passes that moved a bomber.
 
 It runs fujinet-go-pmd85-desktop's pmd85-headless (PMD85_HEADLESS, or the
 sibling checkout's build): a PMD 85-2A in real time with its own FujiNet,
@@ -24,7 +21,7 @@ the build loaded at 0000H. The script starts a server of its own on port
 when the PMD sits down with them: the script types a name, takes that
 room, then walks and drops bombs while the counters are read every 5
 seconds and the CPU is profiled (tools/pmd85/profile.py groups the profile
-by C function).
+by label).
 
 The room list and timings are the local server's (server/fujiblastd); the
 frames are the PMD's 50 Hz ones.
@@ -61,12 +58,10 @@ def main():
             base = a
     end = START + seconds * 50
     mp = open(base + ".map").read()
-    if not os.path.exists(os.path.join(ROOT, "gen", "server")) or \
-            open(os.path.join(ROOT, "gen", "server")).read().strip() != f"localhost:{PORT}":
-        print(f"arena.py: (is the build's server localhost:{PORT}? gen/server says otherwise;"
-              " an asm build with DEFSRV doesn't use it)")
+    if f"localhost:{PORT}".encode() not in open(base + ".bin", "rb").read():
+        print(f"arena.py: (the build's server isn't localhost:{PORT}: it won't find the rig's)")
     if not re.search(r"^_pmd_passes\s", mp, re.M):
-        sys.exit("arena.py: no pass counters in this build (CFLAGS_EXTRA=-DPMD85_STATS)")
+        sys.exit("arena.py: no pass counters in this build's map (_pmd_passes)")
 
     reads = len(range(START, end + 1, STEP))
     cmd = [HEADLESS, "--load", base + ".bin", "--symbols", base + ".map", "--frames", str(end + 10),

@@ -1,4 +1,4 @@
-; spr.inc -- the bombers (src/pmd85/gfx.c's sprites, in asm of our own).
+; spr.inc -- the bombers.
 ;
 ; A bomber is XORed on and the bytes it XORed are kept (SVB, 48 a bomber:
 ; 16 lines of 3) to XOR it off again: on the dark floor it is itself, over
@@ -16,13 +16,14 @@
 ; 1 half, 2 full with a half-bright shirt (lines 8-11), 3 half with a full
 ; one.
 ;
-; The drawing is gfxa.asm's g_sdraw/g_sxor (the C client's, which stay as
-; they were) made faster: a bomber is shifted into its kept bytes first
-; (SBUILD), then those are XORed in (SXOR), which is also what takes it off.
+; The drawing is the C client's g_sdraw/g_sxor (gfxa.asm then) made faster:
+; a bomber is shifted into its kept bytes first (SBUILD), then those are
+; XORed in (SXOR), which is also what takes it off.
 ; Both walk their data with the stack pointer (POP: two bytes in 10
 ; cycles): the PMD 85 has no interrupt to land on it (_main does DI). The
-; shift is gfxa.asm's: tables in video RAM's hidden columns (GFXINIT), the
-; art stored as places in them.
+; shift is by tables in video RAM's hidden columns (GFXINIT), the art
+; stored as places in them (tools/mkgfx_pmd85.py); gfxa.asm's g_at finds
+; the place and shift.
 
 ; WSTN: HL = WST + 4C. SSTN: HL = SST + 8C. Clobber A.
 WSTN:   LD      HL,WST

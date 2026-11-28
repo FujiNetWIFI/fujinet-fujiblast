@@ -4,14 +4,13 @@
 ; read port F5h (port B): bits 0-4 are that column's keys, bit 5 SHIFT,
 ; bit 6 STOP, 0 when down. pmd_kscan reads all 15 at once, so that held
 ; keys can be read together (an arrow and fire), and finds the one that
-; went down: src/pmd85/input.c makes the rest of it.
+; went down: core.inc's INPOLL makes the rest of it (KEYS).
 ;
 ; Becker port: the FujiNet's DriveWire link, status at 3Eh (bit 1: a byte
 ; waits) and data at 3Fh (fujinet-lib's bus/pmd85). fujinet-lib's dwread
 ; waits for ever; these give up after about a second without a byte,
-; keeping the frame clock (pmd_tick) going meanwhile. dw_byte, dw_args and
-; dw_ok/dw_fail are public for ring.asm (the C build's link ring) and the
-; asm client (src/pmd85asm).
+; keeping the frame clock (pmd_tick) going meanwhile: dw_byte, a byte, for
+; dw.inc.
 
     SECTION code_user
 
@@ -19,13 +18,8 @@
     PUBLIC  _pmd_cols
     PUBLIC  _pmd_dir
     PUBLIC  _pmd_btn
-    PUBLIC  _pmd_dw_in
-    PUBLIC  _pmd_dw_out
     PUBLIC  _pmd_nocons
     PUBLIC  dw_byte
-    PUBLIC  dw_args
-    PUBLIC  dw_ok
-    PUBLIC  dw_fail
 
     EXTERN  pmd_tick
 
@@ -147,34 +141,6 @@ ks_w4:
     ld      h, 0
     ret
 
-; hl = the first argument, de = the second, from sccz80's stack (the
-; first pushed first)
-dw_args:
-    ld      hl, 4                       ; (past this call's return too)
-    add     hl, sp
-    ld      e, (hl)
-    inc     hl
-    ld      d, (hl)
-    inc     hl
-    ld      a, (hl)
-    inc     hl
-    ld      h, (hl)
-    ld      l, a
-    ret
-
-; void pmd_dw_out(const uint8_t *buf, uint16_t n)
-_pmd_dw_out:
-    call    dw_args
-dwo_loop:
-    ld      a, d
-    or      e
-    ret     z
-    ld      a, (hl)
-    out     (BDATA), a
-    inc     hl
-    dec     de
-    jp      dwo_loop
-
 ; A byte from the port into a; carry set if none came. Keeps de and hl.
 dw_byte:
     ld      b, WAIT_OUTER
@@ -194,26 +160,6 @@ dwb_wait:
 dwb_got:
     in      a, (BDATA)
     or      a                           ; (carry clear)
-    ret
-
-; uint8_t pmd_dw_in(uint8_t *buf, uint16_t n): 1 all came, 0 timed out
-_pmd_dw_in:
-    call    dw_args
-dwi_next:
-    ld      a, d
-    or      e
-    jp      z, dw_ok
-    call    dw_byte
-    jp      c, dw_fail
-    ld      (hl), a
-    inc     hl
-    dec     de
-    jp      dwi_next
-dw_ok:
-    ld      hl, 1
-    ret
-dw_fail:
-    ld      hl, 0
     ret
 
     SECTION bss_user
