@@ -97,14 +97,21 @@ WENTER: CALL    SNDOFF
         LD      B,0
         LD      C,ST_FULL
         CALL    CENTRE
-        LD      A,0FFH          ; (the copy never a state's: all drawn)
-        LD      (WSNAP),A
-; WSTATE: a new state: redrawn if what the room shows changed.
+        LD      A,0FFH          ; (the copy's seated never a state's, 4
+        LD      (WSNAP+2),A     ;  bits: all drawn)
+; WSTATE: a new state: redrawn if what the room shows changed; if only the
+; rounds did, only their digit (1-9, over the old one).
 WSTATE: XOR     A
         LD      (T3),A
         LD      DE,WSNAP
-        LD      HL,ST+OFF_ROUNDS        ; the rounds, the host
-        LD      B,2
+        LD      HL,ST+OFF_ROUNDS        ; the rounds
+        LD      B,1
+        CALL    SNAP
+        LD      A,(T3)
+        PUSH    AF              ; (the rounds changed)
+        XOR     A
+        LD      (T3),A
+        LD      B,1             ; the host (OFF_ROUNDS + 1)
         CALL    SNAP
         LD      HL,ST+OFF_SEATED
         LD      B,1
@@ -115,10 +122,17 @@ WSTATE: XOR     A
         LD      HL,MYSEAT
         LD      B,1
         CALL    SNAP
+        POP     BC              ; B: the rounds changed
         LD      A,(T3)
         OR      A
+        JR      NZ,WS0
+        OR      B
         RET     Z
-        XOR     A
+        LD      A,(ST+OFF_ROUNDS)       ; only the rounds: their digit
+        LD      DE,160*256+20
+        LD      BC,ST_FULL      ; (B 0: not BIG)
+        JP      NUMAT
+WS0:    XOR     A
         LD      (T2),A          ; T2: players seated
         LD      C,0
 WS1:    LD      A,C             ; seat C's row: line 32 + 32 C
