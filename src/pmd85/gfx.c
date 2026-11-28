@@ -16,7 +16,8 @@
  * with each dot doubled (2 bytes a character). Colour is mono: each style
  * is an attribute (full or half bright) and whether it is inverse; the
  * four seats are full, half, inverse and half inverse in text, and in the
- * bombers full, half, and those two checkered.
+ * bombers full, half, then full over half and half over full (the helmet
+ * over the body).
  *
  * The screen is drawn on as it shows (there is no second page): a tile is
  * blitted; a bomber is XORed on, and the bytes it XORed are kept (in video
@@ -417,7 +418,7 @@ void spr_flush(void)
         g_buf = PMD_SV(n);
         g_src = spr_gfx[FR(s_st, n)];
         g_attr = seat & 1 ? PMD_HALF : PMD_FULL;
-        g_dith = seat >= 2;
+        g_two = seat >= 2;
         g_sdraw();
     }
 }

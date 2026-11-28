@@ -42,7 +42,6 @@
         EXTERN  _g_x
         EXTERN  _g_y
         EXTERN  _g_buf
-        EXTERN  _g_dith
         EXTERN  _spr_gfx
         EXTERN  _tile_gfx
         EXTERN  _tile_anim

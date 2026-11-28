@@ -12,7 +12,8 @@
 ;   g_at        g_dst and g_shift for the window's dot g_x, line g_y
 ;   g_sdraw     a bomber: g_src's 16 lines of d0 d1 (its lit dots), shifted
 ;               g_shift dots (0-5) right, XORed in at g_dst with g_attr on
-;               the bytes it touches (checkered with g_dith); the bytes
+;               the bytes it touches (with g_two, lines 8-15 the other
+;               brightness: g_attr ^ 0x40, the helmet over the body); the bytes
 ;               XORed are kept at g_buf (3 a line, 64 bytes apart)
 ;   g_sxor      g_buf XORed in at g_dst again: the bomber off
 ;
@@ -49,7 +50,7 @@
     PUBLIC  _g_attr
     PUBLIC  _g_inv
     PUBLIC  _g_shift
-    PUBLIC  _g_dith
+    PUBLIC  _g_two
 
     EXTERN  pmd_tick
 
@@ -226,24 +227,14 @@ _g_sdraw:
     ld      (sd_at0 + 1), a
     ld      (sd_at1 + 1), a
     ld      (sd_at2 + 1), a
-    ld      a, (_g_dith)
+    ld      b, a
+    ld      a, (_g_two)                 ; lines 8-15: the other brightness?
     or      a
-    ld      a, 0x3F
-    jp      z, sd_solid
-    ld      a, (_g_dst)                 ; bit 6: the line's parity
-    and     0x40
-    ld      a, 0x15
-    jp      z, sd_even
-    ld      a, 0x2A
-sd_even:
-    ld      (sd_pat), a
-    ld      a, 0x3F                     ; the pattern flips every line
-    jp      sd_go
-sd_solid:
-    ld      (sd_pat), a
-    xor     a
-sd_go:
-    ld      (sd_px), a
+    jp      z, sd_one
+    ld      a, 0x40
+sd_one:
+    xor     b
+    ld      (sd_body), a
     ld      a, 16
     ld      (sd_n), a
     ld      hl, (_g_src)
@@ -277,11 +268,9 @@ sd_pg:
     ld      (sd_src), hl
     ld      e, a                        ; b, c, e = D0, D1, D2
 
-    ld      a, (sd_pat)
-    ld      d, a                        ; d = this line's dots (checkered or all)
     ld      hl, (sd_buf)
     ld      a, b                        ; byte 0
-    and     d
+    or      a
     jp      z, sd_z0
 sd_at0:
     or      0                           ; (*) g_attr
@@ -290,7 +279,7 @@ sd_z0:
     ld      (hl), a                     ; kept, to come off with
     inc     hl
     ld      a, c                        ; byte 1
-    and     d
+    or      a
     jp      z, sd_z1
 sd_at1:
     or      0                           ; (*)
@@ -299,7 +288,7 @@ sd_z1:
     ld      (hl), a
     inc     hl
     ld      a, e                        ; byte 2
-    and     d
+    or      a
     jp      z, sd_z2
 sd_at2:
     or      0                           ; (*)
@@ -329,15 +318,17 @@ sd_bufok:
     ld      de, 62
     add     hl, de
     ld      (sd_dst), hl
-    ld      a, (sd_px)
-    ld      b, a
-    ld      a, (sd_pat)
-    xor     b
-    ld      (sd_pat), a
     ld      hl, sd_n
     dec     (hl)
+    jp      z, pmd_tick
+    ld      a, (hl)
+    cp      8
     jp      nz, sd_line
-    jp      pmd_tick
+    ld      a, (sd_body)                ; the helmet done: the rest
+    ld      (sd_at0 + 1), a
+    ld      (sd_at1 + 1), a
+    ld      (sd_at2 + 1), a
+    jp      sd_line
 
 ; void g_at(void): g_dst and g_shift for window dot g_x, line g_y
 _g_at:
@@ -495,13 +486,12 @@ _g_val:     defb    0
 _g_inv:     defb    0                   ; (g_inv then g_attr: read as a word)
 _g_attr:    defb    0
 _g_shift:   defb    0
-_g_dith:    defb    0
+_g_two:     defb    0
 g2_n:       defb    0
 sd_src:     defw    0
 sd_dst:     defw    0
 sd_n:       defb    0
-sd_px:      defb    0
-sd_pat:     defb    0
+sd_body:    defb    0
 _g_x:       defb    0
 _g_y:       defb    0
 sd_buf:     defw    0

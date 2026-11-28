@@ -12,7 +12,8 @@
 ;   SST     8 bytes a bomber: the same, then its first byte of the window,
 ;           where it is in video RAM (2), a spare
 ;
-; Bomber n is seat n's: its look (attribute, checkered) is the seat's.
+; Bomber n is seat n's: its look is the seat's. In mono 0 is full bright,
+; 1 half, 2 a full helmet (lines 0-7) over a half body, 3 half over full.
 ;
 ; The drawing is gfxa.asm's g_sdraw/g_sxor (the C client's, which stay as
 ; they were) made faster: a bomber is shifted into its kept bytes first
@@ -257,26 +258,7 @@ SPRON:  INC     HL
         LD      A,(CMODE)
         OR      A
         JP      NZ,SPRONC
-        LD      E,3FH           ; the lines' dots: all, or 2 and 3 checkered,
-        LD      D,0             ;  flipping every line from the first's parity
-        LD      A,C
-        AND     2
-        JR      Z,SPM1
-        LD      D,3FH
-        LD      E,15H
-        LD      A,(_g_dst)
-        AND     40H
-        JR      Z,SPM1
-        LD      E,2AH
-SPM1:   LD      A,E
-        LD      (SBM0A+1),A
-        LD      (SBM0B+1),A
-        LD      (SBM0C+1),A
-        XOR     D
-        LD      (SBM1A+1),A
-        LD      (SBM1B+1),A
-        LD      (SBM1C+1),A
-        LD      A,C             ; odd ones half bright
+        LD      A,C             ; the helmet: odd ones half bright
         RRCA
         RRCA
         AND     40H
@@ -286,6 +268,14 @@ SPM1:   LD      A,E
         LD      (SBA1A+1),A
         LD      (SBA1B+1),A
         LD      (SBA1C+1),A
+        LD      E,A             ; the rest: 2 and 3 the other brightness
+        LD      A,C
+        AND     2
+        RRCA
+        RRCA
+        RRCA
+        XOR     E
+        LD      (SBBOD+1),A
         PUSH    BC
         CALL    SVN
         EX      DE,HL           ; DE: its kept bytes
@@ -446,12 +436,13 @@ SPXB1:  LD      (HL),A
 
 ; SBLINE: a line of SBUILD (SP at its art: the places of d0, d1; H the low
 ; bits' table, BC the kept bytes): D0 = lo(d0), D1 = hi(d0) | lo(d1), D2 =
-; hi(d1), each masked (mk) and, when not 0, given the attribute (at).
-SBLINE  MACRO   mk0,at0,z0,mk1,at1,z1,mk2,at2,z2
+; hi(d1), each, when not 0, given the attribute (at). (The tables hold 6
+; dots at most: no mask.)
+SBLINE  MACRO   at0,z0,at1,z1,at2,z2
         POP     DE
         LD      L,E
         LD      A,(HL)
-mk0:    AND     3FH
+        OR      A
         JP      Z,z0
 at0:    OR      0
 z0:     LD      (BC),A
@@ -462,7 +453,6 @@ z0:     LD      (BC),A
         LD      L,D
         LD      A,(HL)
         OR      E
-mk1:    AND     3FH
         JP      Z,z1
 at1:    OR      0
 z1:     LD      (BC),A
@@ -470,7 +460,7 @@ z1:     LD      (BC),A
         INC     H
         LD      A,(HL)
         DEC     H
-mk2:    AND     3FH
+        OR      A
         JP      Z,z2
 at2:    OR      0
 z2:     LD      (BC),A
@@ -478,7 +468,8 @@ z2:     LD      (BC),A
         ENDM
 
 ; SBUILD: frame art HL (16 lines of 2 places) shifted through table page A
-; into the 48 bytes at DE, the masks and attribute as SPRON patched them.
+; into the 48 bytes at DE, the attributes as SPRON patched them: the
+; helmet's (SBA*) for lines 0-7, then the rest's (SBBOD) for 8-15.
 ; Clobbers A, BC, DE, HL.
 SBUILD: LD      B,D
         LD      C,E
@@ -489,15 +480,29 @@ SBUILD: LD      B,D
         EX      DE,HL
         LD      SP,HL
         LD      H,A
-        LD      A,C             ; the end (its low byte)
-        ADD     A,48
+        LD      A,C             ; the helmet's end, the end (low bytes)
+        ADD     A,24
         LD      (SBEND+1),A
-SB1:    SBLINE  SBM0A,SBA0A,SB2,SBM0B,SBA0B,SB3,SBM0C,SBA0C,SB4
-        SBLINE  SBM1A,SBA1A,SB5,SBM1B,SBA1B,SB6,SBM1C,SBA1C,SB7
+        ADD     A,24
+        LD      (SBEND2+1),A
+SB1:    SBLINE  SBA0A,SB2,SBA0B,SB3,SBA0C,SB4
+        SBLINE  SBA1A,SB5,SBA1B,SB6,SBA1C,SB7
         LD      A,C
 SBEND:  CP      0
         JP      NZ,SB1
-        LD      HL,(SAVSP)
+SBEND2: CP      0
+        JP      Z,SBDONE
+        ADD     A,24            ; the helmet done: the rest
+        LD      (SBEND+1),A
+SBBOD:  LD      A,0
+        LD      (SBA0A+1),A
+        LD      (SBA0B+1),A
+        LD      (SBA0C+1),A
+        LD      (SBA1A+1),A
+        LD      (SBA1B+1),A
+        LD      (SBA1C+1),A
+        JP      SB1
+SBDONE: LD      HL,(SAVSP)
         LD      SP,HL
         RET
 
