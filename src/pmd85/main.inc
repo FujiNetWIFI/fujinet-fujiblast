@@ -12,7 +12,7 @@ MAININIT:
         JP      TSTART          ; a test build: its offline scene (test.inc)
         ENDIF
         CALL    AKLOAD          ; the appkeys
-        CALL    TITLE
+GOTITLE: CALL   TITLE           ; (K0 on the room list comes back here)
         LD      A,(MYNAME)      ; no name: ask, and keep it
         OR      A
         JR      NZ,TOP
@@ -30,6 +30,9 @@ TOP:    LD      A,(SRVTBL)
         CALL    TLSTART         ; the list asked for
 TOPL:   CALL    FRAME
         CALL    NSTEP
+        LD      A,(EVKEY)       ; K0: the socket closed, the title again
+        CP      K_CLR
+        JR      Z,TOPBK
         LD      A,(NEVT)
         AND     EV_LOST
         JR      NZ,TOPNA
@@ -40,6 +43,8 @@ TOPL:   CALL    FRAME
         JR      Z,TABLE
 TOPNA:  LD      A,M_NOANS       ; (no room to forget)
         JP      TFAIL
+TOPBK:  CALL    SCLOSE
+        JP      GOTITLE
 
 ; ---- at a table (main.c play_table) ----------------------------------------------
 TABLE:  CALL    JOIN            ; the room kept, "JOINING", the socket

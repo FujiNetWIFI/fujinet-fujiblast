@@ -685,6 +685,6 @@ TMASK:  DB      1,3,7,0FH,1FH,3FH,7FH,0FFH
 ; yellow, RGBM red (the rooms full: white, green)
 PKST:   DB      ST_FULL,STC_YEL,STC_RED
 SPICK:  DB      "PICK A ROOM",0
-SCHOOSE: DB     "STICK: CHOOSE    FIRE: JOIN",0
+SCHOOSE: DB     "STICK: CHOOSE  FIRE: JOIN  K0: BACK",0
 SWAITG: DB      "WAITING"
 SPLAYG: DB      "PLAYING"
