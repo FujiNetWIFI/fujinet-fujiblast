@@ -67,6 +67,8 @@ TS6:    LD      A,B
         LD      (ST+OFF_PHASE),A
         LD      A,5
         LD      (ST+OFF_TIMER),A
+        LD      A,3             ; DOT wins: the most trophies (test.c's
+        LD      (ST+OFF_RESULT),A       ;  canned state says CAT)
         JP      TABLE2
 TSW:    LD      HL,ST+OFF_MAP   ; 5: the lanes open: the first and last
         LD      DE,ARENA_W-1    ;  columns, rows 2 and 10
