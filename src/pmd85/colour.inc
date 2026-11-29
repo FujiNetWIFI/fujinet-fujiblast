@@ -43,7 +43,7 @@ CACE:   DB      000H,000H       ; green
         DB      C_RED,C_RED     ; bricks
         DB      C_RED,C_RED     ; burning
         DB      C_YEL,C_BLU     ; bomb: the fuse, the body
-        DB      C_WHT,C_WHT     ; dud
+        DB      C_MAG,C_MAG     ; dud
         DB      C_YEL,C_YEL     ; the blast, all yellow
         DB      C_YEL,C_YEL
         DB      C_YEL,C_YEL
