@@ -39,31 +39,31 @@ CACE:   DB      000H,000H       ; green
         DB      000H,080H       ; cyan
         DB      000H,0C0H       ; white
         DB      C_GRN,C_GRN     ; floor
-        DB      C_CYN,C_CYN     ; pillar
+        DB      C_WHT,C_WHT     ; pillar
         DB      C_RED,C_RED     ; bricks
         DB      C_RED,C_RED     ; burning
         DB      C_YEL,C_BLU     ; bomb: the fuse, the body
         DB      C_WHT,C_WHT     ; dud
-        DB      C_YEL,C_YEL     ; the blast: its centre yellow,
-        DB      C_WHT,C_WHT     ;  its arms white
-        DB      C_WHT,C_WHT
-        DB      C_WHT,C_WHT
-        DB      C_WHT,C_WHT
-        DB      C_WHT,C_WHT
-        DB      C_WHT,C_WHT
+        DB      C_YEL,C_YEL     ; the blast, all yellow
+        DB      C_YEL,C_YEL
+        DB      C_YEL,C_YEL
+        DB      C_YEL,C_YEL
+        DB      C_YEL,C_YEL
+        DB      C_YEL,C_YEL
+        DB      C_YEL,C_YEL
         DB      C_RED,C_RED     ; fire
-        DB      C_WHT,C_WHT     ; bomb up
+        DB      C_GRN,C_GRN     ; bomb up
         DB      C_MAG,C_MAG     ; speed
-        DB      C_GRN,C_GRN     ; kick
+        DB      C_CYN,C_CYN     ; kick
         DB      C_YEL,C_YEL     ; glove
         DB      C_YEL,C_YEL     ; trophy
-        DB      C_WHT,C_YEL,C_MAG,C_GRN
-        DB      STC_WHT,STC_YEL,STC_MAG,STC_GRN
+        DB      C_WHT,C_RED,C_CYN,C_YEL ; as the other ports' seats
+        DB      STC_WHT,STC_RED,STC_CYN,STC_YEL
         DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT
-        DB      STC_YEL,STC_YEL,STC_YEL,STC_YEL
+        DB      STC_RED,STC_RED,STC_RED,STC_RED
         DB      STC_WHT,STC_WHT,STC_WHT,STC_WHT ; (the clock)
-        DB      STC_MAG,STC_MAG,STC_MAG,STC_MAG
-        DB      STC_GRN,STC_GRN,STC_GRN,STC_GRN
+        DB      STC_CYN,STC_CYN,STC_CYN,STC_CYN
+        DB      STC_YEL,STC_YEL,STC_YEL,STC_YEL
 
 ; RGBM: a byte's attribute is its colour (green red blue magenta), line by
 ; line, so ColorACE's mixed pairs (yellow, cyan, white) would be stripes:
