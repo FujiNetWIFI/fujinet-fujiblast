@@ -82,8 +82,8 @@ CRGBM:  DB      000H,000H       ; green
         DB      C_RED,C_RED     ; burning
         DB      C_RED,C_BLU     ; bomb: the fuse, the body
         DB      C_MAG,C_MAG     ; dud
-        DB      C_RED,C_RED     ; the blast: its centre red,
-        DB      C_GRN,C_GRN     ;  its arms green
+        DB      C_GRN,C_GRN     ; the blast, all green
+        DB      C_GRN,C_GRN
         DB      C_GRN,C_GRN
         DB      C_GRN,C_GRN
         DB      C_GRN,C_GRN
