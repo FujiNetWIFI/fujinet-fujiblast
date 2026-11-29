@@ -143,9 +143,10 @@ python3 tools/pmd85/arena.py /tmp/ar/fujiblst --shots /tmp/shots
 
 `pmd85-headless` itself takes:
 - a binary;
-- scripted keys (`--key 300:SPACE`, `--type 400:PMD`);
+- scripted keys (`--key 300:SPACE`, `--key 300:SHIFT`, `--type 400:PMD`);
 - screenshots;
-- debugger console commands (`--cmd 1300:"mem _pmd_passes 4"`);
+- debugger console commands (`--cmd 1300:"mem _pmd_passes 4"`; an address
+  in hex is written `8000h`, a bare number is decimal);
 - the debugger's profiler.
 
 See the head of its source (`core/tools/pmd85_headless.c`). Its `--key DEL`
