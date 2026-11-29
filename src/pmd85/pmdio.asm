@@ -35,7 +35,8 @@ _pmd_nocons:
 
 ; uint8_t pmd_kscan(void): all 15 columns into pmd_cols (1 = down), the
 ; first key that went down since the last scan (column * 5 + bit, or 255),
-; and pmd_dir (input.h's IN_* bits) and pmd_btn (SPACE) from what is held
+; and pmd_dir (input.h's IN_* bits) and pmd_btn (SPACE 10h or SHIFT 20h:
+; SHIFT is bit 5 of every column's read) from what is held
 _pmd_kscan:
     ld      hl, _pmd_cols
     ld      de, kprev
@@ -135,7 +136,7 @@ ks_w4:
     ld      a, b
     ld      (_pmd_dir), a
     ld      a, (_pmd_cols)
-    and     0x10                        ; SPACE
+    and     0x30                        ; SPACE, SHIFT
     ld      (_pmd_btn), a
     ld      l, c
     ld      h, 0

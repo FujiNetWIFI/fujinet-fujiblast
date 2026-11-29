@@ -36,7 +36,7 @@ it is about 9K under.
 | Key | |
 |---|---|
 | arrows, `\|<-` up, `->\|` down; or Q A O P | walk |
-| SPACE | the button: drop a bomb, choose |
+| SPACE or SHIFT | the button: drop a bomb, choose |
 | EOL | end a name, choose |
 | K0 | ESC: leave the room; on the room list, back to the title |
 | DEL, LEFT arrow | rub out (the name) |

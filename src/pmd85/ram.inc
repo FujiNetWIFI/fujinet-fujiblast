@@ -31,7 +31,8 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     DT,1            ; jiffies since the loop last came round (1-8)
         VAR     INDIR,1         ; directions held (D_*)
         VAR     PRVDIR,1        ; last frame's (a push is an edge)
-        VAR     INBTN,1         ; SPACE held
+        VAR     INBTN,1         ; SPACE or SHIFT held
+        VAR     SHPREV,1        ; SHIFT as it was (INPOLL)
         VAR     EVBTN,1         ; it went down this frame
         VAR     EVKEY,1         ; a key went down this frame (K_*, ASCII)
         VAR     FLAGS,1         ; FL_*

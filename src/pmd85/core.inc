@@ -123,7 +123,8 @@ MU4:    LD      (FLAGS),A
 ; ---- input --------------------------------------------------------------------------
 ; INPOLL: this frame's controls (pmdio.asm's pmd_kscan reads all 15
 ; columns). INDIR: directions held (D_*: the arrows, Q A O P). INBTN: SPACE
-; held, EVBTN: it went down. EVKEY: a key that went down (KEYS: ASCII
+; or SHIFT held (SPACE is hard to press on many PMD 85s), EVBTN: one went
+; down. EVKEY: a key that went down (KEYS: ASCII
 ; capitals and digits, K_ENT, K_CLR, K_BACK). Clobbers A, BC, DE, HL.
 INPOLL: CALL    _pmd_kscan      ; HL: the key that went down (column * 5 + bit)
         LD      C,K_NONE
@@ -151,6 +152,15 @@ IP1:    LD      A,C
         LD      (INDIR),A
         LD      A,(_pmd_btn)
         LD      (INBTN),A
+        AND     20H             ; SHIFT went down: the button too (it is
+        LD      HL,SHPREV       ;  no key of KEYS': pmd_kscan doesn't say)
+        LD      B,(HL)
+        LD      (HL),A
+        RET     Z
+        CP      B
+        RET     Z
+        LD      A,1
+        LD      (EVBTN),A
         RET
 
 ; pmd_kscan's key numbers (column * 5 + bit) as keys (fujinet-lobby's PMD 85
