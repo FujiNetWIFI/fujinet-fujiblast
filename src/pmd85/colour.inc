@@ -90,9 +90,9 @@ CRGBM:  DB      000H,000H       ; green
         DB      C_GRN,C_GRN
         DB      C_GRN,C_GRN
         DB      C_RED,C_RED     ; fire
-        DB      C_BLU,C_BLU     ; bomb up
+        DB      C_GRN,C_GRN     ; bomb up
         DB      C_MAG,C_MAG     ; speed
-        DB      C_GRN,C_GRN     ; kick
+        DB      C_BLU,C_BLU     ; kick
         DB      C_MAG,C_MAG     ; glove
         DB      C_GRN,C_GRN     ; trophy
         DB      C_GRN,C_RED,C_BLU,C_MAG
