@@ -16,7 +16,7 @@ TCOL: mono half bright or full, ColorACE, RGBM):
               (T_MDUD, after the tiles in TANIM) outlined, its shine lit
   blast       one block of noise for every part (ONE_BLAST; BLAST the
               shaped ones)
-  powers      an 8x8 icon (ICONS); the first frame bare, the second in a
+  powers      an 8x8 icon (ICONS; bomb up 8x10); the first frame bare, the second in a
               12x14 box: the arena blinks the box (arena.inc TSRC, ANIM),
               the panel shows it boxed
   border      6-dot bricks in 4-line courses
@@ -144,14 +144,16 @@ ICONS = [
      "##.##.##",
      "##....##",
      ".##..##."),
-    (".....#.#",
-     "....#.#.",
-     "...##...",
-     ".#####..",
-     "#######.",
-     "#######.",
-     "#######.",
-     ".#####.."),
+    ("......#.",                         # (10 lines: round, as the dots
+     ".....#.#",                         #  are wider than the lines)
+     "....#...",
+     "..####..",
+     ".######.",
+     ".######.",
+     ".######.",
+     ".######.",
+     ".######.",
+     "..####.."),
     ("#...#...",
      "##..##..",
      ".##..##.",
@@ -180,12 +182,15 @@ ICONS = [
 
 
 def power(i, framed):
-    """icon i at dots 2-9, lines 4-11; framed: in a 12x14 box (lines 1-14),
-    its corners rounded (the corner dots off)"""
+    """icon i at dots 2-9, centred on lines 4-11 (8 lines; up to 10: 3-12);
+    framed: in a 12x14 box (lines 1-14), its corners rounded (the corner
+    dots off)"""
+    ic = ICONS[i]
+    top = 8 - len(ic) // 2
     def lit(x, y):
         if framed and 1 <= y <= 14 and (y in (1, 14)) != (x in (0, 11)):
             return True
-        return 4 <= y < 12 and 2 <= x < 10 and ICONS[i][y - 4][x - 2] == '#'
+        return top <= y < top + len(ic) and 2 <= x < 10 and ic[y - top][x - 2] == '#'
     return art(lit)
 
 
