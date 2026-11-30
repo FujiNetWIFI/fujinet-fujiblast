@@ -21,9 +21,14 @@ TITLE2: CALL    LOGO
         LD      C,ST_FULL
         CALL    CENTRE
         LD      HL,STAG
-        LD      D,168
+        LD      D,160
         LD      B,0
         LD      C,ST_FULL
+        CALL    CENTRE
+        LD      HL,SHELP
+        LD      D,176
+        LD      B,0
+        LD      C,ST_HALF
         CALL    CENTRE
         LD      HL,SCMONO
         LD      A,(CMODE)
@@ -148,8 +153,13 @@ TS8D:   LD      (SDEV),A
         CALL    CLRLN
         CALL    TISND
         JP      TI1
-TI8A:   CP      K_ENT
-        JR      NZ,TI1
+TI8A:   CP      'H'             ; H: the help, then the title again
+        JR      NZ,TI8B
+        SND     SND_SELECT
+        CALL    HELP
+        JP      TITLE1
+TI8B:   CP      K_ENT
+        JP      NZ,TI1
 TI9:    JP      SNDOFF
 
 ; TISND: the sound's line (S: off, the beeper, the MIF 85). Clobbers A,
@@ -177,6 +187,151 @@ SCRGBM: DB      "C: RGBM",0
 SSOFF:  DB      "S: SOUND OFF",0
 SSBEEP: DB      "S: SOUND BEEPER",0
 SSMIF:  DB      "S: SOUND MIF 85",0
+SHELP:  DB      "H: HELP",0
+
+; HELP: the help, two pages (H on the title), each till FIRE. Clobbers A,
+; BC, DE, HL.
+HELP:   LD      HL,HLP1
+        CALL    HPAGE
+        SND     SND_SELECT
+        LD      HL,HLP2
+HPAGE:  PUSH    HL
+        CALL    GBEGIN
+        POP     HL
+        CALL    PAGE
+HPW:    CALL    FRAME
+        LD      A,(EVBTN)
+        OR      A
+        JR      Z,HPW
+        RET
+
+; PAGE: the page at HL, entries of: line, byte, kind and the kind's data;
+; line 0FFH ends it. Kind: a text style (ST_*, STC_*) and a NUL-ended
+; string, at the byte or centred (byte 0FFH); HD_1, HD_2: a heading, BIG,
+; in HDSTY's style for the mode, and its string; HD_A: HD_1's style, not
+; BIG; HD_ICON: a power's icon, boxed as in the panel, its tile code.
+; Clobbers A, BC, DE, HL.
+HD_1    EQU     0F0H
+HD_2    EQU     0F1H
+HD_A    EQU     0F2H
+HD_ICON EQU     0FEH
+PAGE:   LD      A,(HL)
+        CP      0FFH
+        RET     Z
+        LD      D,A
+        INC     HL
+        LD      E,(HL)
+        INC     HL
+        LD      A,(HL)
+        INC     HL
+        CP      HD_ICON
+        JR      NZ,PG1
+        LD      A,(HL)          ; the icon
+        INC     HL
+        PUSH    HL
+        PUSH    DE
+        CALL    TSRCP
+        POP     DE
+        CALL    BLIT16
+        POP     HL
+        JR      PAGE
+PG1:    LD      C,A
+        LD      B,0             ; (not BIG)
+        CP      HD_1
+        JR      C,PG3           ; a style as it is
+        CP      HD_A
+        JR      Z,PG2
+        INC     B               ; a heading: BIG
+PG2:    AND     1               ; HDSTY[CMODE][kind & 1]
+        PUSH    HL
+        LD      L,A
+        LD      A,(CMODE)
+        ADD     A,A
+        ADD     A,L
+        LD      L,A
+        LD      H,0
+        PUSH    DE
+        LD      DE,HDSTY
+        ADD     HL,DE
+        POP     DE
+        LD      C,(HL)
+        POP     HL
+PG3:    PUSH    HL
+        LD      A,E
+        CP      0FFH
+        JR      Z,PG4
+        LD      A,B
+        OR      A
+        JR      Z,PG3A
+        CALL    BIGAT
+        JR      PG5
+PG3A:   CALL    TXTAT
+        JR      PG5
+PG4:    CALL    CENTRE
+PG5:    POP     HL
+PG6:    LD      A,(HL)          ; past the string
+        INC     HL
+        OR      A
+        JR      NZ,PG6
+        JR      PAGE
+
+; the headings' styles: mono full; ColorACE cyan, yellow; RGBM blue, magenta
+HDSTY:  DB      ST_FULL,ST_FULL
+        DB      STC_CYN,STC_YEL
+        DB      STC_BLU,STC_MAG
+
+; the help's pages: the banner's text (How to play, Powerups) and the keys
+HLP1:   DB      0,1,HD_1,"HOW TO PLAY",0
+        DB      16,1,HD_A,"1",0
+        DB      16,3,ST_FULL,"DROP BOMBS. BLAST THE BLOCKS, AND THE",0
+        DB      24,3,ST_FULL,"OTHER BOMBERS.",0
+        DB      36,1,HD_A,"2",0
+        DB      36,3,ST_FULL,"GRAB THE POWERUPS THE BLOCKS LEAVE",0
+        DB      44,3,ST_FULL,"BEHIND.",0
+        DB      56,1,HD_A,"3",0
+        DB      56,3,ST_FULL,"ONCE IN A WHILE A BOMB IS A DUD.",0
+        DB      64,3,ST_FULL,"TOUCH IT AND IT MIGHT GO OFF AGAIN.",0
+        DB      76,1,HD_A,"4",0
+        DB      76,3,ST_FULL,"THE LAST ONE STANDING WINS THE ROUND",0
+        DB      84,3,ST_FULL,"AND A TROPHY. MOST TROPHIES WINS; A",0
+        DB      92,3,ST_FULL,"TIE GOES TO SUDDEN DEATH.",0
+        DB      112,1,HD_1,"KEYS",0
+        DB      128,1,ST_FULL,"SPACE OR SHIFT",0
+        DB      128,20,HD_A,"FIRE",0
+        DB      128,24,ST_HALF,": A BOMB, CHOOSE",0
+        DB      136,1,ST_FULL,"ARROWS OR Q A O P",0
+        DB      136,20,ST_HALF,"WALK",0
+        DB      144,1,ST_FULL,"EOL",0
+        DB      144,20,ST_HALF,"END A NAME, CHOOSE",0
+        DB      152,1,ST_FULL,"K0",0
+        DB      152,20,ST_HALF,"LEAVE, BACK",0
+        DB      160,1,ST_FULL,"DEL OR LEFT",0
+        DB      160,20,ST_HALF,"RUB OUT",0
+        DB      168,1,ST_FULL,"M",0
+        DB      168,20,ST_HALF,"SOUND OFF AND ON",0
+        DB      176,1,ST_FULL,"C  S",0
+        DB      176,20,ST_HALF,"COLOURS, SOUND",0
+        DB      192,0FFH,ST_HALF,"PRESS FIRE",0
+        DB      0FFH
+HLP2:   DB      0,1,HD_2,"POWERUPS",0
+        DB      24,1,HD_ICON,T_FIRE
+        DB      24,4,ST_FULL,"FIRE",0
+        DB      32,4,ST_HALF,"A LONGER BLAST.",0
+        DB      52,1,HD_ICON,T_BOMBUP
+        DB      52,4,ST_FULL,"BOMB UP",0
+        DB      60,4,ST_HALF,"ONE MORE BOMB AT A TIME.",0
+        DB      80,1,HD_ICON,T_SPEED
+        DB      80,4,ST_FULL,"SPEED",0
+        DB      88,4,ST_HALF,"FASTER ON YOUR FEET.",0
+        DB      108,1,HD_ICON,T_KICK
+        DB      108,4,ST_FULL,"KICK",0
+        DB      116,4,ST_HALF,"WALK INTO A BOMB AND IT SLIDES AWAY.",0
+        DB      136,1,HD_ICON,T_GLOVE
+        DB      136,4,ST_FULL,"GLOVE",0
+        DB      144,4,ST_HALF,"FIRE AGAIN ON YOUR OWN BOMB TO",0
+        DB      152,4,ST_HALF,"THROW IT.",0
+        DB      192,0FFH,ST_HALF,"PRESS FIRE",0
+        DB      0FFH
 
 ; LOGO: FUJIBLAST in 6x6 blocks (LOGOM, colart.inc: a column's block rows,
 ; bit 0 the top), with a shadow 2 dots right and down, from window line 24
@@ -685,6 +840,6 @@ TMASK:  DB      1,3,7,0FH,1FH,3FH,7FH,0FFH
 ; yellow, RGBM red (the rooms full: white, green)
 PKST:   DB      ST_FULL,STC_YEL,STC_RED
 SPICK:  DB      "PICK A ROOM",0
-SCHOOSE: DB     "STICK: CHOOSE  FIRE: JOIN  K0: BACK",0
+SCHOOSE: DB     "UP/DOWN: CHOOSE  FIRE: JOIN  K0: BACK",0
 SWAITG: DB      "WAITING"
 SPLAYG: DB      "PLAYING"

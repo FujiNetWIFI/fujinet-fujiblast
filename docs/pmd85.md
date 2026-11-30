@@ -43,6 +43,7 @@ it is about 9K under.
 | M | sound off and on (on a MIF 85: music off, all off, on) |
 | C | on the title: the colours, mono, RGBM, ColorACE (kept) |
 | S | on the title: the sound, off, beeper, MIF 85 (kept) |
+| H | on the title: the help, two pages (how to play and the keys, the powerups), FIRE for the next |
 
 The screens say ESC and FIRE as on the other ports. C and S are kept in the
 game's preferences appkey.
