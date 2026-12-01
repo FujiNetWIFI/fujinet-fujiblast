@@ -14,15 +14,19 @@ keyboard, clock and sound. The server and the protocol are the other ports'.
 Put z88dk (`zcc`, `z88dk-z80asm`, `z88dk-appmake`) on the PATH, then:
 
 ```sh
-make pmd85                      # r2r/pmd85/fujiblst.ptp and fujiblst.bin
+make pmd85                      # r2r/pmd85/fujiblst.ptp, .bin and .rmm
 make pmd85 SERVER=host:9910     # the server used when the lobby gave none
 ```
 
 The build (`src/pmd85/build.sh`) fetches fujinet-lib 5.1.0 for the PMD 85
 into `_cache/`. The game uses it only to open and close the socket and for
-the appkeys. `fujiblst.ptp` is a PMD 85 tape file; `fujiblst.bin` is the same
-program as a raw image for 0000H. Load either the usual way and start it at
-0000H.
+the appkeys. `fujiblst.rmm` is a PMD 85 ROM module, which can be used with
+FujiNet (`tools/pmd85/mkrmm.py`). A model 2 or 2A starts it by itself,
+showing LOADING FUJIBLAST... while it loads. A model 3 does the same once it
+is in model 2 compatibility (`JUMP FFF0`), and on a model 1 type
+`JOB 000001100000`. `fujiblst.ptp` is a PMD 85 tape file; `fujiblst.bin` is
+the same program as a raw image for 0000H. Load either the usual way and
+start it at 0000H.
 
 The program loads at 0000H and must end by 7D00H on every model (video RAM
 is C000H-FFFFH; the PMD 85-1's monitor ROM is at 8000H). The link's reply

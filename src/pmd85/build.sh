@@ -72,3 +72,6 @@ zcc +pmd85 -m -create-app \
     fujiblst.asm "$HERE"/{gfxa,pmdio,timer,beep}.asm gfxdata.c -I"$ROOT/gen/pmd85" \
     "$HERE/fnlib.c" -I"$FNLIB" -L"$FNLIB" -lfujinet-pmd85-5.1.0.lib -o "$R2R/$NAME.bin"
 python3 "$ROOT/tools/pmd85/memcheck.py" "$R2R/$NAME.map" 0x7D00
+# the PMD 85 ROM module (.rmm), which can be used with FujiNet
+python3 "$ROOT/tools/pmd85/mkrmm.py" --two-stage-label \
+        --label-text "LOADING FUJIBLAST..." "$R2R/$NAME.bin" "$R2R/$NAME.rmm"

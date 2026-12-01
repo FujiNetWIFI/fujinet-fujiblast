@@ -21,7 +21,7 @@
 #   make h89-cpm                   r2r/h89-cpm/fujiblst.h8d (Heathkit H89, CP/M: FUJIBLST.COM on an H17 disk; the H19's characters)
 #   make h89-boot                  r2r/h89-cpm/fujiblst-boot.h8d (the same on a bootable 64K CP/M disk)
 #   make h89-hdos                  r2r/h89-hdos/fujiblst.h8d (Heathkit H89, HDOS 2.0: FUJIBLST.ABS on an H17 disk)
-#   make pmd85                     r2r/pmd85/fujiblst.ptp (Tesla PMD 85, the Becker port; 8080 asm; mono, RGBM, ColorACE; the MIF 85)
+#   make pmd85                     r2r/pmd85/fujiblst.rmm (Tesla PMD 85, the FujiNet module)
 #   defoogi make atari             the same in the toolchain container
 #   make SERVER=host:9910          server used when the lobby gave none (remembered)
 #   make server                    server/fujiblastd and server/blastbot (Go)
@@ -342,7 +342,8 @@ astrocade-rig:
 
 # ---- Tesla PMD 85 (models 1, 2, 2A, 3) in 8080 assembly -----------------------
 # The Astrocade's client transcribed to 8080, not mekkogx: src/pmd85/build.sh,
-# zcc +pmd85 (r2r/pmd85/fujiblst.ptp and .bin), with fujinet-lib 5.1.0 for
+# zcc +pmd85 (r2r/pmd85/fujiblst.ptp, .bin, and .rmm: the PMD 85 ROM module,
+# which can be used with FujiNet, by tools/pmd85/mkrmm.py), with fujinet-lib 5.1.0 for
 # the PMD 85 (fetched into _cache here) for the socket and the appkeys.
 # SERVER= as for the others. TEST_SCENE=n (TEST_ARG=, TEST_CMODE=): an offline
 # scene built in (src/pmd85/test.inc), r2r/pmd85/fujiblst-scene.ptp.
