@@ -205,8 +205,8 @@ SMO2:   DEC     C
         RET
 
 ; SAATICK: every voice on by the jiffies since the last time, the clock
-; caught up first (SNDTICK runs before FRAME's own CLOCK, and after a long
-; draw FRAMES lags). At most 4 a time: after a stall (a screen drawn, a
+; caught up first (after a long draw or a beeper jingle FRAMES lags). At
+; most 4 a time: after a stall (a screen drawn, a
 ; FujiNet call) a note sounds longer rather than the tune running on
 ; through the notes missed (and the music's voices stay together).
 ; Clobbers everything.

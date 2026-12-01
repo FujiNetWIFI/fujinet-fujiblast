@@ -264,7 +264,8 @@ CBL1:   LD      A,(CBE)         ; this line's attribute; the next line's next
 
 ; GLY1, GLY2: gfxa.asm's g_glyph, g_glyph2 (g_src, g_dst, g_inv: a
 ; character, normal or BIG), in a colour mode with TXC's attributes line by
-; line, drawn in one go. Clobber everything.
+; line, drawn in one go; then the clock ticked, as gfxa.asm's do. Clobber
+; everything.
 GLY1:   LD      A,(CMODE)
         OR      A
         JP      Z,_g_glyph
@@ -289,7 +290,7 @@ GY1:    PUSH    AF
         POP     AF
         DEC     A
         JR      NZ,GY1
-        RET
+        JP      pmd_tick        ; (a page of text is many wraps)
 GLY2:   LD      A,(CMODE)
         OR      A
         JP      Z,_g_glyph2
@@ -335,7 +336,7 @@ GY2:    LD      HL,(_g_src)
         LD      HL,GLYN
         DEC     (HL)
         JR      NZ,GY2
-        RET
+        JP      pmd_tick
 GLYAT:  LD      HL,(_g_dst)     ; the first line's attributes
         LD      A,(TXC)
         JP      CATSET

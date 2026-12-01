@@ -50,14 +50,14 @@ CK9:    POP     HL
         RET
 
 ; ---- the frame ----------------------------------------------------------------------
-; FRAME: the queued sound played (sound.inc), the next jiffy (the clock
-; polled meanwhile), DT (jiffies since the
-; loop last came round, 1-8) and our clock, the controls; M turns the sound
-; off and on, on the MIF 85 the round's music off first (not while a name
-; is typed; back on, a blip). Clobbers A, BC,
-; DE, HL.
-FRAME:  CALL    SNDTICK
-        LD      HL,(LASTF)
+; FRAME: the next jiffy (the clock polled meanwhile), DT (jiffies since the
+; loop last came round, 1-8) and our clock, the queued sound played
+; (sound.inc), the controls; M turns the sound off and on, on the MIF 85
+; the round's music off first (not while a name is typed; back on, a blip).
+; The sound comes after DT: a gated one started after a long draw isn't
+; stepped by the draw's jiffies (the help's select was 2 ms). Clobbers A,
+; BC, DE, HL.
+FRAME:  LD      HL,(LASTF)
 FR1:    CALL    CLOCK
         LD      DE,(FRAMES)
         LD      A,E
@@ -80,6 +80,7 @@ FR4:    LD      (DT),A
         LD      D,0
         ADD     HL,DE
         LD      (FRML),HL
+        CALL    SNDTICK
         LD      A,(INDIR)
         LD      (PRVDIR),A
         CALL    INPOLL

@@ -36,7 +36,7 @@ SEND    MACRO
 ; are these (the countdown's beeps are the CPU's: their pitch counts more):
 ; a gated sound (GATED, then steps of the tones on, G1K/G4K, for so many
 ; jiffies) is started and left; SNDTICK steps it by DT, at the pass's rate
-; (a jiffy's step lasts a pass at least).
+; (a jiffy's step lasts a pass at least, the first a whole jiffy at least).
 G1K     EQU     1
 G4K     EQU     2
 GATED   MACRO
@@ -118,7 +118,7 @@ SNDTICK: LD     A,(SDEV)
         AND     (HL)
         INC     HL
         INC     A
-        JR      Z,GTK2
+        JR      Z,GSTART
         DEC     HL
         DEC     HL
 SNT1:   LD      E,(HL)          ; DE: the half-period, or 8000H + the rate
@@ -149,6 +149,17 @@ SNT2:   LD      D,0             ; pmd_noise(rate, 1, count)
         CALL    _pmd_noise
 SNT3:   POP     HL
         JR      SNT1
+
+; GSTART: the gated sound at HL started: its first step a jiffy longer, as
+; it starts part way into one (the next tick may come at once). Clobbers
+; A, HL.
+GSTART: CALL    GTK2
+        LD      HL,GATEJ
+        LD      A,(HL)
+        OR      A
+        RET     Z
+        INC     (HL)
+        RET
 
 SNDTAB: DW      S_DROP,S_BOOM,S_PICK,S_KICK,S_THROW,S_FIZZ,S_DIE,S_BEEP,S_GO,S_SEL
         DW      M_TITLE,M_ROUND,M_WIN,M_GAME
