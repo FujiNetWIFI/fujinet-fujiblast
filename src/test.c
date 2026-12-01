@@ -155,9 +155,8 @@ static void walkers(uint8_t snd)
             on ^= 1;
             for (k = 0; k < 2; ++k)
                 for (i = 1; i < ARENA_W - 1; ++i)
-                    /* (no || or && as a ?:'s value: z88dk's sccz80 optimiser loses a label) */
                     MAPT(wk_row[k] + i) = on ? T_FLAME_H :
-                        k ? (i == 4 || i == 8 ? T_BLOCK : T_FLOOR) : (i > 2 && i < 10 ? T_BLOCK : T_FLOOR);
+                        (k ? i == 4 || i == 8 : i > 2 && i < 10) ? T_BLOCK : T_FLOOR;
             net_map = 1;
             play_state();
         }

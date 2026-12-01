@@ -19,9 +19,6 @@
 static uint16_t move_clock;
 static uint8_t turn_stick, turn_priority;
 #endif
-#ifndef PASS_JIFFIES
-#define PASS_JIFFIES 1                  /* a pass is a jiffy */
-#endif
 
 #define HALF_W (ARENA_W * 2)
 #define HALF_H (ARENA_H * 2)
@@ -48,29 +45,6 @@ static uint8_t is_flame(uint8_t t)
     return t >= T_FLAME_C && t <= T_FLAME_D;
 }
 
-/* a's last digit as a character, a / 10 left in tens: by subtraction (the
- * division a compiler makes of % 10 can be a 16-bit library call, a couple
- * of milliseconds on an 8080) */
-static uint8_t tens;
-static char digit(uint8_t a)
-{
-    for (tens = 0; a >= 10; a -= 10)
-        ++tens;
-    return '0' + a;
-}
-
-/* "M:SS" of t seconds at b */
-static void clock_text(char *b, uint8_t t)
-{
-    uint8_t m = 0;
-    for (; t >= 60; t -= 60)
-        ++m;
-    b[0] = '0' + m;
-    b[1] = ':';
-    b[3] = digit(t);
-    b[2] = '0' + tens;
-}
-
 static void hud(void)
 {
 #ifdef __AMIGA__
@@ -92,12 +66,16 @@ static void hud(void)
         } else {
             memcpy(b + col[s], "------", 6);
         }
-        b[col[s] + 7] = digit(PL(s, P_WINS));
+        b[col[s] + 7] = '0' + PL(s, P_WINS) % 10;
     }
-    if (st[OFF_PHASE] == PH_COUNTDOWN)
-        b[19] = digit(t);
-    else
-        clock_text(b + 18, t);
+    if (st[OFF_PHASE] == PH_COUNTDOWN) {
+        b[19] = '0' + t % 10;
+    } else {
+        b[18] = '0' + t / 60;
+        b[19] = ':';
+        b[20] = '0' + (t % 60) / 10;
+        b[21] = '0' + t % 10;
+    }
     gfx_hud_line(b, c);
 #else
     static const uint8_t col[SEATS] = { 0, 4, 12, 16 };
@@ -111,13 +89,17 @@ static void hud(void)
             continue;
         for (i = 0; i < 3; ++i)
             b[col[s] + i] = ALIVE(s) || st[OFF_PHASE] != PH_PLAY ? (NAME(s)[i] ? NAME(s)[i] : ' ') : '-';
-        b[col[s] + 3] = digit(PL(s, P_WINS));
+        b[col[s] + 3] = '0' + PL(s, P_WINS) % 10;
     }
     c[8] = c[9] = c[10] = c[11] = 0;
-    if (st[OFF_PHASE] == PH_COUNTDOWN)
-        b[9] = digit(t);
-    else
-        clock_text(b + 8, t);
+    if (st[OFF_PHASE] == PH_COUNTDOWN) {
+        b[9] = '0' + t % 10;
+    } else {
+        b[8] = '0' + t / 60;
+        b[9] = ':';
+        b[10] = '0' + (t % 60) / 10;
+        b[11] = '0' + t % 10;
+    }
     gfx_big_line(0, b, c);
 #endif
     hud_timer = t;
@@ -355,13 +337,6 @@ static uint8_t toward(void)
     return at > to ? at - d : at + d;
 }
 
-/* a death's clock on by this pass (it ends at 48) */
-static void die_age(uint8_t s)
-{
-    uint8_t t = die_t[s] + PASS_JIFFIES;
-    die_t[s] = t > 48 ? 48 : t;
-}
-
 void play_frame(void)
 {
     uint8_t s, moved = 0, t, me, d;
@@ -415,13 +390,10 @@ void play_frame(void)
             net_move(mv_x, mv_y, d, my_warp);
         }
     }
-    if (pend_tile != NONE && pend_left) {
-        pend_left = pend_left > PASS_JIFFIES ? pend_left - PASS_JIFFIES : 0;
-        if (!pend_left) {
-            drawn[pend_tile] = NONE;    /* never came: off again at the next state */
-            pend_tile = NONE;
-            scan = 1;
-        }
+    if (pend_tile != NONE && pend_left && !--pend_left) {
+        drawn[pend_tile] = NONE;        /* never came: off again at the next state */
+        pend_tile = NONE;
+        scan = 1;
     }
 
 #ifdef PLAT_SEATS_WHEN_DRAWN
@@ -431,7 +403,7 @@ void play_frame(void)
     if (!plat_will_draw) {
         for (s = 0; s < SEATS; ++s)
             if (die_t[s] && die_t[s] < 48)
-                die_age(s);
+                ++die_t[s];
         return;
     }
 #endif
@@ -444,7 +416,7 @@ void play_frame(void)
         if (!ALIVE(s)) {
             if (die_t[s] && die_t[s] < 48) {
                 spr_arena(s, disp_x[s], disp_y[s], FR_DIE0 + die_t[s] / 12, s);
-                die_age(s);
+                ++die_t[s];
             } else {
                 spr_hide(s);
             }
