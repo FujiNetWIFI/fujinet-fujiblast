@@ -21,6 +21,7 @@
 #   make h89-cpm                   r2r/h89-cpm/fujiblst.h8d (Heathkit H89, CP/M: FUJIBLST.COM on an H17 disk; the H19's characters)
 #   make h89-boot                  r2r/h89-cpm/fujiblst-boot.h8d (the same on a bootable 64K CP/M disk)
 #   make h89-hdos                  r2r/h89-hdos/fujiblst.h8d (Heathkit H89, HDOS 2.0: FUJIBLST.ABS on an H17 disk)
+#   make pmd85                     r2r/pmd85/fujiblst.rmm (Tesla PMD 85, the FujiNet module)
 #   defoogi make atari             the same in the toolchain container
 #   make SERVER=host:9910          server used when the lobby gave none (remembered)
 #   make server                    server/fujiblastd and server/blastbot (Go)
@@ -291,7 +292,7 @@ adam/r2r-post::
 build/fnlib-adam/fujinet-adam.lib: tools/z80/fnlib_adam.sh
 	tools/z80/fnlib_adam.sh $(FNLIB_EXP) $(FNLIB_COMMIT) build/fnlib-adam
 
-.PHONY: gen-atari5200 gen-atari7800 gen-atari gen-apple2 gen-msdos gen-adam gen-msxrom server proto intv o2 o2-rig arcadia arcadia-rig atari2600 atari2600-rig astrocade astrocade-rig channelf channelf-rig studio2 studio2-rig coleco coleco-rig FORCE
+.PHONY: gen-atari5200 gen-atari7800 gen-atari gen-apple2 gen-msdos gen-adam gen-msxrom server proto intv o2 o2-rig arcadia arcadia-rig atari2600 atari2600-rig astrocade astrocade-rig pmd85 channelf channelf-rig studio2 studio2-rig coleco coleco-rig FORCE
 
 # ---- Intellivision (the FujiNet cartridge) ----------------------------------
 # IntyBASIC, not mekkogx: src/intv/Makefile builds it (the compiler too).
@@ -338,6 +339,18 @@ astrocade:
 
 astrocade-rig:
 	DEFSRV=127.0.0.1:9910 OUT=build/astrocade-rig/obj R2R=build/astrocade-rig bash src/astrocade/build.sh
+
+# ---- Tesla PMD 85 (models 1, 2, 2A, 3) in 8080 assembly -----------------------
+# The Astrocade's client transcribed to 8080, not mekkogx: src/pmd85/build.sh,
+# zcc +pmd85 (r2r/pmd85/fujiblst.ptp, .bin, and .rmm: the PMD 85 ROM module,
+# which can be used with FujiNet, by tools/pmd85/mkrmm.py), with fujinet-lib 5.1.0 for
+# the PMD 85 (fetched into _cache here) for the socket and the appkeys.
+# SERVER= as for the others. TEST_SCENE=n (TEST_ARG=, TEST_CMODE=): an offline
+# scene built in (src/pmd85/test.inc), r2r/pmd85/fujiblst-scene.ptp.
+# MIF_OCTAVES=, MIF_BASS=: the MIF 85 music's bass (docs/pmd85.md).
+pmd85:
+	@PLATFORM=pmd85 CACHE_DIR=_cache mekkogx/fnlib.py $(FUJINET_LIB) >/dev/null
+	$(if $(SERVER),DEFSRV=$(SERVER)) $(if $(TEST_SCENE),TEST_SCENE=$(TEST_SCENE) TEST_ARG=$(or $(TEST_ARG),0) TEST_CMODE=$(or $(TEST_CMODE),0)) bash src/pmd85/build.sh
 
 # ---- Fairchild Channel F (the FujiNet cartridge) -------------------------------
 # F8 assembly (Macroassembler AS), not mekkogx: src/channelf/build.sh builds
@@ -550,6 +563,15 @@ gen-h89: gen/config.h gen/h89/gfxdata.c build/fnlib-h89/fujinet-h89.lib
 gen/h89/gfxdata.c gen/h89/gfxcodes.h&: tools/mkgfx_h89.py gfx/h89/art.txt
 	@mkdir -p gen/h89
 	$(PYTHON) tools/mkgfx_h89.py gen/h89
+
+# ---- Tesla PMD 85: the art (the client is above, in 8080 assembly) -------------
+.PHONY: gen-pmd85
+gen-pmd85: gen/config.h gen/pmd85/gfxdata.c
+
+gen/pmd85/gfxdata.c gen/pmd85/gfxcodes.h&: tools/mkgfx_pmd85.py tools/artlayout.py tools/png.py gfx/tiles.png gfx/glyphs.png \
+                                          gfx/logo.png gfx/pmd85/sprites.png gfx/pmd85/font.txt
+	@mkdir -p gen/pmd85
+	$(PYTHON) tools/mkgfx_pmd85.py gen/pmd85
 
 # ---- Atari 7800 (the FujiNet 7800 cartridge) ---------------------------------
 # cc65, a SuperGame image with the cart's RAM, 128K in 16K banks
