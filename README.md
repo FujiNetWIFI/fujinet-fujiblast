@@ -140,7 +140,7 @@ make h89-hdos          # r2r/h89-hdos/fujiblst.h8d: FUJIBLST.ABS for HDOS 2.0
 ```
 
 ```
-make pmd85             # r2r/pmd85/fujiblst.ptp (and .bin): docs/pmd85.md
+make pmd85             # r2r/pmd85/fujiblst.rmm: the FujiNet module (docs/pmd85.md)
 ```
 
 ```
