@@ -39,6 +39,7 @@ Environment=FUJIBLAST_STREAM_ADDR=:9910
 #Environment=FUJIBLAST_CLIENT_H89=tnfs://apps.irata.online/fujiblast/h89/fujiblst-cpm.h8d
 #Environment=FUJIBLAST_CLIENT_MSX=tnfs://apps.irata.online/fujiblast/msx/fujiblst[ASCII8].rom
 #Environment=FUJIBLAST_CLIENT_STUDIO2=tnfs://apps.irata.online/fujiblast/studio2/fujiblst.st2
+#Environment=FUJIBLAST_CLIENT_PMD85=tnfs://ec.tnfs.io/pmd85/fujiblst.rmm
 DynamicUser=yes
 Restart=on-failure
 RestartSec=5
