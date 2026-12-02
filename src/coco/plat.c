@@ -10,7 +10,9 @@
  * The game's loop is one pass a jiffy (src/main.c), but drawing four
  * sprites takes a CoCo more than a jiffy. So frame_wait draws only when
  * the game has caught up with the clock: when it is behind, it returns at
- * once and the pass is logic only (walking, the link, sound).
+ * once and the pass is logic only (walking, the link, sound). It draws all
+ * the same after SKIP_MOST such passes, and at once when a tile's drawing
+ * took the bombers off the screen.
  *
  * By the time plat_init has run bank_init, the machine is in all-RAM mode
  * (see bank.c): the BASIC ROMs are gone, so the IRQ handler must not chain
@@ -33,6 +35,8 @@
 uint16_t frame_count;
 static uint16_t seed = 0x1234;
 uint8_t plat_will_draw = 1;             /* (play.c: PLAT_SEATS_WHEN_DRAWN) */
+uint8_t spr_lifted;                     /* the bombers are off the screen for a tile (gfx.c, gfx3.c) */
+#define SKIP_MOST 3                     /* passes with no drawing in a row, at most */
 #ifndef PLAT_NO_TEST
 uint16_t st_passes, st_nodraw, st_addback;  /* passes, passes with no drawing, jiffies put back */
 #endif
@@ -43,6 +47,7 @@ uint16_t st_passes, st_nodraw, st_addback;  /* passes, passes with no drawing, j
  * and each key that went down is queued as column * 8 + row. */
 uint8_t kb_rows[8], kb_prev[8];
 uint8_t kb_q[8], kb_head, kb_tail;
+uint8_t kb_off;                         /* no scan (the CoCo 1/2's title jingle has the CPU) */
 
 /* The IRQ: on the field sync count a frame and scan the keyboard; clear
  * whichever PIA0 flag brought us here. */
@@ -50,11 +55,13 @@ interrupt asm void irq_isr(void)
 {
     asm {
         lda     $FF03
-        bpl     @hsync
+        lbpl    @hsync
         lda     $FF02           ; clears the field sync flag
         ldd     _frame_count
         addd    #1
         std     _frame_count
+        tst     _kb_off
+        lbne    @out
         ; the keyboard: rows low with no column driven are joystick buttons
         lda     #$FF
         sta     $FF02
@@ -122,20 +129,13 @@ interrupt asm void irq_isr(void)
     }
 }
 
-#ifdef COCO3
-void irq3(void);                /* src/coco3/sound3a.asm: the sound's timer, else irq_isr */
-#define IRQ_TARGET _irq3
-#else
-#define IRQ_TARGET _irq_isr
-#endif
-
 void plat_irq_init(void)
 {
     asm {
         orcc    #$50
         lda     #$7E            ; JMP irq_isr at the RAM vector ($010C)
         sta     $010C
-        leax    IRQ_TARGET,pcr
+        leax    _irq_isr,pcr
         stx     $010D
         lda     $FF01           ; PIA0 CA1 (hsync) interrupt off
         anda    #$FE
@@ -145,7 +145,7 @@ void plat_irq_init(void)
         anda    #$FD
         sta     $FF03
         lda     $FF02
-        andcc   #$EF            ; IRQ on (FIRQ stays off)
+        andcc   #$EF            ; IRQ on (FIRQ: the CoCo 3's sound turns it on)
     }
 }
 
@@ -266,6 +266,7 @@ static void clock_check(void)
 void frame_wait(void)
 {
     static uint16_t seen;
+    static uint8_t skipped;
     uint16_t d;
     clock_check();
     d = frame_count - seen;
@@ -276,12 +277,17 @@ void frame_wait(void)
 #ifndef PLAT_NO_TEST
     ++st_passes;
 #endif
-    if (d >= 2) {
+    if (d >= 2 && !spr_lifted && skipped < SKIP_MOST) {
+        ++skipped;
+#ifndef COCO3
+        snd_idle((uint8_t)seen);        /* (the CoCo 1/2's sound is the CPU's: its burst) */
+#endif
         ++seen;                         /* behind: a pass with no drawing */
 #ifndef PLAT_NO_TEST
         ++st_nodraw;
 #endif
     } else {
+        skipped = 0;
         spr_flush();
         snd_idle((uint8_t)seen);        /* the wait for the jiffy, with the sound in it */
         while (frame_count == seen)
@@ -292,7 +298,7 @@ void frame_wait(void)
     snd_tick();
     /* the next pass is likely drawn if it starts this soon (play.c lays the
      * seats out only then) */
-    plat_will_draw = (uint16_t)(frame_count - seen) < 2;
+    plat_will_draw = (uint16_t)(frame_count - seen) < 2 || spr_lifted || skipped >= SKIP_MOST;
 }
 
 uint8_t plat_rand(void)

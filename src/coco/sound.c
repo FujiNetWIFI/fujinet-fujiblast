@@ -8,7 +8,7 @@
  * delay; noise is the same with a delay that wanders. The volume
  * (the DAC's level) falls a step each jiffy, so the effects have a
  * decay, which the 1-bit speaker's don't. The slice is short in the arena
- * (the game needs the CPU: about 2400 cycles a jiffy) and long on the menus,
+ * (the game needs the CPU: SND_BURST cycles a pass) and long on the menus,
  * where the jingles are all but continuous.
  *
  * Two voices as on the Atari: effects (one at a time) and jingles; an effect
@@ -37,8 +37,10 @@ uint8_t snd_dbg[3];             /* effects started, tones, noises (the rigs peek
 static uint8_t muted, on;
 
 #ifndef SND_BURST
-#define SND_BURST 600           /* cycles the sound plays on a drawn pass even with no idle time */
+#define SND_BURST 3600          /* cycles the sound plays on a pass even with no idle time */
 #endif
+/* fill's half wave is 8 loops + 100 cycles; sndtab.h's c means 8 c + 11 */
+#define TUNE(c) ((c) > 12 ? (c) - 11 : 1)
 
 /* Play half-waves (the DAC jumping between hi and 0, each half `c` loops of
  * 8 cycles; noise: c + ntab[i]) until the jiffy `seen` is over (frame_count's
@@ -182,6 +184,11 @@ void snd_stop(void)
     fx_at = 0;
 }
 
+uint8_t snd_jingle(void)
+{
+    return mu_at != 0;
+}
+
 void snd_toggle_mute(void)
 {
     muted ^= 1;
@@ -190,8 +197,7 @@ void snd_toggle_mute(void)
 }
 
 /* once a pass: the envelopes and the notes a step on for each jiffy that
- * passed since (so a pass that is late or has no drawing costs only this, no
- * sound, and the effects keep their length). snd_idle plays them. */
+ * passed since (so the effects keep their length). snd_idle plays them. */
 void snd_tick(void)
 {
     uint8_t n = (uint8_t)(frame_count - last) > 8 ? 8 : (uint8_t)(frame_count - last);
@@ -234,13 +240,13 @@ void snd_idle(uint8_t seen)
             fill(seen, 1, fx_c ? fx_c : 1, v << 2, SND_BURST / 8);
             ++snd_dbg[2];
         } else {
-            fill(seen, 0, fx_c ? fx_c : 1, v << 2, SND_BURST / 8);
+            fill(seen, 0, TUNE(fx_c), v << 2, SND_BURST / 8);
             ++snd_dbg[1];
         }
         return;
     }
     if (!muted && mu_at && mu_c && mu_left) {
-        fill(seen, 0, mu_c, mu_v << 2, SND_BURST / 8);
+        fill(seen, 0, TUNE(mu_c), mu_v << 2, SND_BURST / 8);
         return;
     }
     while ((uint8_t)frame_count == seen)

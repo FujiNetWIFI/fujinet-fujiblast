@@ -14,6 +14,8 @@ extern uint8_t kb_q[8], kb_head, kb_tail;
 /* sound.c */
 void snd_tick(void);                    /* once a pass: what the sound does between frames */
 void snd_gate(uint8_t on);               /* the DAC and the mux for sound (0: for the joystick reads) */
+extern uint8_t spr_lifted;              /* the bombers are off the screen for a tile: draw this pass */
+uint8_t snd_jingle(void);               /* a jingle is playing (the CoCo 1/2's) */
 void snd_idle(uint8_t seen);            /* wait for the end of jiffy seen (frame_count's low byte), sounding meanwhile */
 /* gfx.c, gfx3.c */
 void gfx_swap_colours(void);            /* the artifact colours' phase, or RGB <-> composite */

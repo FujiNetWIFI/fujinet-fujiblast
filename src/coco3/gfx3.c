@@ -84,6 +84,12 @@ void tile_put3(void);
 void spr_draw3(void);
 void spr_save3(void);
 void spr_restore3(void);
+uint8_t *sm_old, *sm_new, *sm_br, *sm_bw;
+const uint8_t *sm_src;
+uint8_t sm_n, sm_fl;
+uint8_t sm_ovo, sm_ovr, sm_ovn, sm_uno, sm_unn, sm_row[8];
+void spr_step3(void);
+void spr_slide3(void);
 
 /* ---- sprites (declared early: the screens hide them) ---- */
 uint8_t w_on[4], w_x[4], w_y[4], w_fr[4], w_seat[4], w_big[4];
@@ -397,11 +403,13 @@ static void draw_tile(uint8_t c, uint8_t r, uint8_t tile)
     tile_put3();
 }
 
-/* The bombers' own: what each covers is kept (sv_ro, in the high core's
- * constants, which are RAM) and put back before it moves, so a move costs
- * a copy and a draw, not the tiles under it blitted again. */
-static const uint8_t sv_ro[4 * 128] = { 0 };
-#define SV(n) ((uint8_t *)sv_ro + ((uint16_t)(n) << 7))
+/* The bombers' own: what each covers is kept and put back before it moves,
+ * so a move costs a copy and a draw, not the tiles under it blitted again.
+ * Two buffers a bomber: move_spr fills the other while it empties this one. */
+static uint8_t sv_buf[8 * 128];
+static uint8_t sv_cur[4];
+#define SVK(n, k) (sv_buf + ((uint16_t)((n) << 1 | (k)) << 7))
+#define SV(n) SVK(n, sv_cur[n])
 
 /* the 16 lines of 8 bytes at byte x, line y: kept (save) or put back; in two parts on a block's edge */
 static void spr_io(uint8_t n, uint8_t x, uint8_t y, uint8_t save)
@@ -434,9 +442,9 @@ static void restore_spr(uint8_t n)
     if (s_big[n]) {                     /* (twice the size, on black: filled) */
         uint8_t l;
         for (l = 0; l < 32; ++l)
-            memset(line(s_y[n] + l) + (s_x[n] >> 1), 0, 16);
+            memset(line(s_y[n] + l) + s_x[n], 0, 16);
     } else {
-        spr_io(n, s_x[n] >> 1, s_y[n], 0);
+        spr_io(n, s_x[n], s_y[n], 0);
     }
 }
 
@@ -448,6 +456,7 @@ static void lift_all(void)
         if (s_on[n]) {
             restore_spr(n);
             s_on[n] = 0;
+            spr_lifted = 1;
         }
 }
 
@@ -457,7 +466,7 @@ static uint8_t under(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
     uint8_t j, sx;
     for (j = 0; j < 4; ++j)
         if (s_on[j]) {
-            sx = s_x[j] >> 1;
+            sx = s_x[j];
             if (sx < x + w && x < sx + (s_big[j] ? 16 : 8) && s_y[j] < y + h && y < s_y[j] + (s_big[j] ? 32 : 16))
                 return 1;
         }
@@ -526,15 +535,18 @@ void gfx_round(uint8_t round)
 
 /* ---- sprites -------------------------------------------------------------------- */
 
-/* the Atari's pixels and lines -> ours (clocks are 2 pixels, one row less) */
+/* the Atari's pixels and lines -> ours (a clock is a byte, one row less) */
 void spr_at(uint8_t n, uint8_t x, uint8_t y, uint8_t frame, uint8_t seat, uint8_t big)
 {
-    if (y < 8 || x > (big ? 140 : 148) || y - 8 > (big ? 160 : 176)) {
+    /* (not in the comparison: CMOC makes a ?:'s constants signed chars.) A
+     * bomber past 152 is in the bytes of the line that don't show. */
+    uint8_t xm = big ? 140 : 167, ym = big ? 160 : 176;
+    if (y < 8 || x > xm || y - 8 > ym) {
         w_on[n] = 0;
         return;
     }
     w_on[n] = 1;
-    w_x[n] = 2 * x;
+    w_x[n] = x;
     w_y[n] = y - 8;
     w_fr[n] = frame;
     w_seat[n] = seat;
@@ -551,10 +563,10 @@ void spr_hide_all(void)
     w_on[0] = w_on[1] = w_on[2] = w_on[3] = 0;
 }
 
-/* a bomber at pixel x (even), line y: in two parts on a block's edge */
+/* a bomber at byte x, line y: in two parts on a block's edge */
 static void draw_spr(uint8_t n)
 {
-    uint8_t x = w_x[n] >> 1, y = w_y[n], k = 16, n1 = 32 - (y & 31);
+    uint8_t x = w_x[n], y = w_y[n], k = 16, n1 = 32 - (y & 31);
     sd_src = spr_data[w_fr[n]];
     sd_tab = SEAT(w_seat[n]);
     MMU7 = BLK_SPR;
@@ -575,7 +587,7 @@ static void draw_spr(uint8_t n)
 static void draw_big(uint8_t n)
 {
     const uint8_t *d;
-    uint8_t x, y, role, c, X, Y, k;
+    uint8_t x, y, role, c, Y, k;
     uint8_t *p;
     MMU7 = BLK_SPR;
     d = spr_data[w_fr[n]];
@@ -586,18 +598,90 @@ static void draw_big(uint8_t n)
             role = (d[y * 16 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 3;
             c = role ? seat_roles[w_seat[n]][role - 1] : 0;
             for (k = 0; k < 4; ++k) {
-                X = w_x[n] + 2 * x + (k & 1);
                 Y = w_y[n] + 2 * y + (k >> 1);
-                p = line(Y) + (X >> 1);
-                *p = (X & 1) ? (*p & 0xF0) | c : (*p & 0x0F) | (c << 4);
+                p = line(Y) + w_x[n] + x;
+                *p = (k & 1) ? (*p & 0xF0) | c : (*p & 0x0F) | (c << 4);
             }
         }
 }
 
-/* close enough to touch? (a's and b's pixels, 16 and 16 lines) */
+/* Bomber n to where it is wanted, a line at a time, so it is never off the
+ * screen. Where the old and new share bytes (slide) its background comes
+ * from the old one's buffer. Only for one that touches no other. */
+static void move_spr(uint8_t n)
+{
+    uint8_t os = 0, oe = 0, ns = 0, ne = 0, y, e, end, fl, d, slide = 0;
+    uint8_t *p;
+    if (s_on[n] && w_on[n]) {
+        if (w_x[n] >= s_x[n]) {
+            d = w_x[n] - s_x[n];
+            sm_ovo = d;
+            sm_ovr = 0;
+            sm_uno = 0;
+        } else {
+            d = s_x[n] - w_x[n];
+            sm_ovo = 0;
+            sm_ovr = d;
+            sm_uno = 8 - d;
+        }
+        sm_ovn = 8 - d;
+        sm_unn = d;
+        slide = d < 8;
+    }
+    if (s_on[n]) {
+        os = s_y[n];
+        oe = os + 16;
+    }
+    if (w_on[n]) {
+        ns = w_y[n];
+        ne = ns + 16;
+    }
+    y = !s_on[n] ? ns : !w_on[n] || os < ns ? os : ns;
+    end = oe > ne ? oe : ne;
+    MMU7 = BLK_SPR;
+    sd_tab = SEAT(w_seat[n]);
+    while (y < end) {
+        e = (y | 31) + 1;               /* the block's last line */
+        if (e > end) e = end;
+        if (os > y && os < e) e = os;
+        if (oe > y && oe < e) e = oe;
+        if (ns > y && ns < e) e = ns;
+        if (ne > y && ne < e) e = ne;
+        fl = 0;
+        if (y >= os && y < oe) fl = 1;
+        if (y >= ns && y < ne) fl |= 2;
+        if (fl) {
+            p = line(y);
+            sm_old = p + s_x[n];
+            sm_br = SV(n) + ((uint16_t)(uint8_t)(y - os) << 3);
+            sm_new = p + w_x[n];
+            sm_bw = SVK(n, sv_cur[n] ^ 1) + ((uint16_t)(uint8_t)(y - ns) << 3);
+            sm_src = spr_data[w_fr[n]] + ((uint16_t)(uint8_t)(y - ns) << 4);
+            sm_n = e - y;
+            sm_fl = fl;
+            if (fl == 3 && slide)
+                spr_slide3();
+            else
+                spr_step3();
+        }
+        y = e;
+    }
+    sv_cur[n] ^= 1;
+}
+
+/* close enough to touch? (a's and b's bytes and lines) */
 static uint8_t closer(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by)
 {
-    return (ax > bx ? ax - bx : bx - ax) < 32 && (ay > by ? ay - by : by - ay) < 32;
+    return (ax > bx ? ax - bx : bx - ax) < 16 && (ay > by ? ay - by : by - ay) < 32;
+}
+
+/* n, where it is or is wanted, touches j, where it is or is wanted? */
+static uint8_t touch(uint8_t n, uint8_t j)
+{
+    return (s_on[n] && ((s_on[j] && closer(s_x[n], s_y[n], s_x[j], s_y[j])) ||
+                        (w_on[j] && closer(s_x[n], s_y[n], w_x[j], w_y[j])))) ||
+           (w_on[n] && ((s_on[j] && closer(w_x[n], w_y[n], s_x[j], s_y[j])) ||
+                        (w_on[j] && closer(w_x[n], w_y[n], w_x[j], w_y[j]))));
 }
 
 /* a new animation phase (every 16 jiffies): the bombs and duds again */
@@ -624,10 +708,11 @@ uint16_t renders;               /* passes that drew (the benchmark's count) */
 void spr_flush(void)
 {
     uint8_t n, j, ch = 0, again;
-    uint8_t in[4];
+    uint8_t in[4], xl[4], xh[4], yl[4], yh[4];
     ++renders;
     if (in_arena)
         animate();
+    spr_lifted = 0;
     for (n = 0; n < 4; ++n) {
         in[n] = w_on[n] != s_on[n] || (w_on[n] && (w_x[n] != s_x[n] || w_y[n] != s_y[n] || w_fr[n] != s_fr[n] ||
                                                   w_seat[n] != s_seat[n] || w_big[n] != s_big[n]));
@@ -649,17 +734,43 @@ void spr_flush(void)
                         again = 1;
                     }
     } while (again);
+    for (n = 0; n < 4; ++n) {           /* where each is and is wanted */
+        if (s_on[n] && w_on[n]) {
+            xl[n] = s_x[n] < w_x[n] ? s_x[n] : w_x[n];
+            xh[n] = s_x[n] < w_x[n] ? w_x[n] : s_x[n];
+            yl[n] = s_y[n] < w_y[n] ? s_y[n] : w_y[n];
+            yh[n] = s_y[n] < w_y[n] ? w_y[n] : s_y[n];
+        } else if (s_on[n]) {
+            xl[n] = xh[n] = s_x[n];
+            yl[n] = yh[n] = s_y[n];
+        } else {
+            xl[n] = xh[n] = w_x[n];
+            yl[n] = yh[n] = w_y[n];
+        }
+        if (in[n] && ((s_on[n] && s_big[n]) || (w_on[n] && w_big[n])))
+            in[n] = 3;                  /* (over 1: not by move_spr) */
+    }
+    for (n = 0; n < 3; ++n)
+        for (j = n + 1; j < 4; ++j)
+            if ((s_on[n] || w_on[n]) && (s_on[j] || w_on[j]) &&
+                xl[n] < xh[j] + 16 && xl[j] < xh[n] + 16 && yl[n] < yh[j] + 32 && yl[j] < yh[n] + 32 &&
+                touch(n, j)) {              /* (the spans first: they are cheap) */
+                in[n] |= in[n] << 1;
+                in[j] |= in[j] << 1;
+            }
     for (n = 4; n--; )                  /* off, last drawn first */
-        if (in[n] && s_on[n])
+        if (in[n] > 1 && s_on[n])
             restore_spr(n);
     for (n = 0; n < 4; ++n) {
         if (!in[n])
             continue;
-        if (w_on[n]) {
+        if (in[n] == 1) {
+            move_spr(n);
+        } else if (w_on[n]) {
             if (w_big[n]) {
                 draw_big(n);
             } else {
-                spr_io(n, w_x[n] >> 1, w_y[n], 1);
+                spr_io(n, w_x[n], w_y[n], 1);
                 draw_spr(n);
             }
         }

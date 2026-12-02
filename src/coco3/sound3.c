@@ -1,16 +1,17 @@
 /*
  * sound3.c -- FujiBlast's sounds on the CoCo 3: the same effects and jingles
  * as the CoCo 1/2 (src/coco/sndtab.h), played by the GIME's timer: it
- * interrupts (IRQ) once a half wave of the tone, and src/coco3/sound3a.asm
- * flips the 6-bit DAC between the volume and 0 (noise: a step of an LFSR at
- * a limited rate). One voice, as on the CoCo 2: an effect cuts the jingle.
- * The envelopes and the notes are stepped here, once a pass for each jiffy
- * that passed (snd_tick, from frame_wait), so a late pass costs next to
- * nothing. The timer's interrupt is on only while something sounds.
+ * interrupts (FIRQ, so the keyboard scan in the IRQ can't hold it up) once a
+ * half wave of the tone, and src/coco3/sound3a.asm flips the 6-bit DAC
+ * between the volume and 0 (noise: a step of an LFSR at a limited rate).
+ * One voice, as on the CoCo 2: an effect cuts the jingle. The envelopes and
+ * the notes are stepped here, once a pass for each jiffy that passed
+ * (snd_tick, from frame_wait), so a late pass costs next to nothing. The
+ * timer's interrupt is on only while something sounds.
  *
  * The joystick reads (input.c) change the DAC and the mux that picks the
  * sound source too, so they bracket themselves with snd_gate(), which holds
- * the timer's interrupt source off.
+ * the FIRQ off.
  */
 #ifdef COCO3
 #include "fbcoco.h"
@@ -24,7 +25,7 @@
 #define PIA0CB (*(volatile uint8_t *)0xFF03)
 #define GIME_INIT0 (*(volatile uint8_t *)0xFF90)
 #define GIME_INIT1 (*(volatile uint8_t *)0xFF91)
-#define GIME_IRQEN (*(volatile uint8_t *)0xFF92)
+#define GIME_FIRQEN (*(volatile uint8_t *)0xFF93)
 #define GIME_TIMER_HI (*(volatile uint8_t *)0xFF94)
 #define GIME_TIMER_LO (*(volatile uint8_t *)0xFF95)
 
@@ -36,7 +37,7 @@ uint8_t ph, hf, lev, lf = 1;
 #endif
 
 static uint8_t muted, on, running;
-static uint8_t mode;            /* the vector's target now: 0 tone, 1 half-rate tone, 2 noise */
+static uint8_t mode;            /* the FIRQ vector's target now: 0 tone, 1 half-rate tone, 2 noise */
 static uint16_t t_now;          /* the timer's count now */
 static uint16_t last;           /* frame_count at the last snd_tick */
 static const Step *fx_at;
@@ -46,15 +47,14 @@ static const Note *mu_at;
 static uint8_t mu_left, mu_c, mu_v;
 static uint16_t mu_v16, mu_dv;
 
-void irq3(void), irq3h(void), irq3n(void);      /* sound3a.asm */
+void firq3(void), firq3h(void), firq3n(void), snd_vec(void);    /* sound3a.asm */
+void (*sv_f)(void);
 
 static void set_mode(uint8_t m)
 {
-    void (*f)(void) = m == 2 ? irq3n : m ? irq3h : irq3;
+    sv_f = m == 2 ? firq3n : m ? firq3h : firq3;
     mode = m;
-    asm { orcc #$10 }                   /* (the vector's address is two bytes) */
-    *(void (**)(void))0x010D = f;
-    asm { andcc #$EF }
+    snd_vec();
 }
 
 static void snd_irq(uint8_t go)
@@ -63,37 +63,41 @@ static void snd_irq(uint8_t go)
         return;
     running = go;
     if (go) {
-        GIME_INIT0 = 0x6C;              /* the GIME's IRQ on, only while something sounds */
-        GIME_IRQEN = 0x20;
+        GIME_INIT0 = 0x5C;              /* the GIME's FIRQ on, only while something sounds */
+        GIME_FIRQEN = 0x20;
     } else {
-        GIME_IRQEN = 0;
+        GIME_FIRQEN = 0;
         GIME_INIT0 = 0x4C;
         DAC = 0;
     }
 }
 
-/* The joystick reads need the DAC and mux: the timer's IRQ source is off
- * for them (not the CPU's masks: the keyboard IRQ goes on). */
+/* The joystick reads need the DAC and mux: the CPU's FIRQ mask is on for
+ * them (not the timer's source off: a half wave that ends meanwhile is then
+ * late, not lost). */
 void snd_gate(uint8_t go)
 {
     if (go && on && !muted) {
         PIA0CA &= ~0x08;                /* the mux on the DAC */
         PIA0CB &= ~0x08;
-        DAC = 0;
+        DAC = lev & ph;
         PIA1CB |= 0x08;                 /* sound on */
-        if (running)
-            GIME_IRQEN = 0x20;
     } else {
-        if (running)
-            GIME_IRQEN = 0;
+        asm { orcc #$40 }
         PIA1CB &= ~0x08;
+    }
+    if (go) {
+        asm { andcc #$BF }
     }
 }
 
 void snd_init(void)
 {
     lev = 0;
+    GIME_FIRQEN = 0;
+    PIA1CB &= ~0x01;                    /* no cartridge FIRQ: the timer's is the only one */
     GIME_INIT1 = 0x20;                  /* the timer counts the fast clock (279 ns) */
+    set_mode(0);
     on = 1;
     last = frame_count;
     snd_gate(1);
