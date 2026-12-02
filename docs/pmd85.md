@@ -18,7 +18,7 @@ make pmd85                      # r2r/pmd85/fujiblst.ptp, .bin and .rmm
 make pmd85 SERVER=host:9910     # the server used when the lobby gave none
 ```
 
-The build (`src/pmd85/build.sh`) fetches fujinet-lib 5.1.0 for the PMD 85
+The build (`src/pmd85/build.sh`) fetches fujinet-lib for the PMD 85
 into `_cache/`. The game uses it only to open and close the socket and for
 the appkeys. `fujiblst.rmm` is a PMD 85 ROM module, which can be used with
 FujiNet (`tools/pmd85/mkrmm.py`). A model 2 or 2A starts it by itself,

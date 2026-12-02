@@ -21,6 +21,8 @@
 #include "atari.h"
 #ifdef __ATARI5200__
 #include "fujinet-atari5200.h"
+#else
+#include "fujinet-fuji.h"
 #endif
 
 #define RTCLOK (*(volatile uint8_t *)RTCLOK_ADDR)
@@ -52,6 +54,7 @@ void plat_quit(void)
 #ifdef __ATARI5200__
     fuji_a5200_config();                /* the cart's CONFIG */
 #else
+    fuji_set_boot_mode(FUJI_BOOT_MODE_LOBBY);
     asm("jmp $E477");                   /* COLDSV */
 #endif
 }

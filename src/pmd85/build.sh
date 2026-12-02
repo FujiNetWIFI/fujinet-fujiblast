@@ -14,7 +14,7 @@
 # the hardware layer beside it (timer.asm the clock, pmdio.asm the keyboard
 # and Becker port, gfxa.asm the blits and glyphs, beep.asm the beeper), the
 # art (gen/pmd85/gfxdata.c, made by `make gen-pmd85`, less the tiles:
-# colart.inc's) and fujinet-lib 5.1.0 for the PMD 85 (the socket's open and
+# colart.inc's) and fujinet-lib for the PMD 85 (the socket's open and
 # close, the appkeys, through fnlib.c's fastcalls; `make pmd85` fetches it
 # into _cache).
 #
@@ -28,12 +28,13 @@ NAME=fujiblst
 [ "$TEST_SCENE" != 0 ] && NAME=fujiblst-scene
 OUT="${OUT:-$ROOT/build/$( [ "$TEST_SCENE" != 0 ] && echo pmd85-scene || echo pmd85 )}"
 R2R="${R2R:-$ROOT/r2r/pmd85}"
-FNLIB="$ROOT/_cache/fujinet-lib/5.1.0-pmd85"
+FNVER="${FNLIB_VER:-5.1.1}"
+FNLIB="$ROOT/_cache/fujinet-lib/$FNVER-pmd85"
 mkdir -p "$OUT" "$R2R"
 OUT="$(cd "$OUT" && pwd)"
 
 make -s -C "$ROOT" gen-pmd85 >/dev/null
-[ -f "$FNLIB/fujinet-pmd85-5.1.0.lib" ] || { echo "build.sh: no fujinet-lib in $FNLIB (make pmd85 fetches it)" >&2; exit 1; }
+[ -f "$FNLIB/fujinet-pmd85-$FNVER.lib" ] || { echo "build.sh: no fujinet-lib in $FNLIB (make pmd85 fetches it)" >&2; exit 1; }
 
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/src/proto.h" "$OUT/proto.inc"
 python3 "$ROOT/tools/o2/mkproto.py" "$ROOT/gen/pmd85/gfxcodes.h" "$OUT/artequ.inc"
@@ -70,7 +71,7 @@ zcc +pmd85 -m -create-app \
     -pragma-define:CLIB_EXIT_STACK_SIZE=0 -pragma-define:CRT_ENABLE_COMMANDLINE=0 \
     -pragma-redirect:fputc_cons=_pmd_nocons -pragma-define:REGISTER_SP=0x8000 \
     fujiblst.asm "$HERE"/{gfxa,pmdio,timer,beep}.asm gfxdata.c -I"$ROOT/gen/pmd85" \
-    "$HERE/fnlib.c" -I"$FNLIB" -L"$FNLIB" -lfujinet-pmd85-5.1.0.lib -o "$R2R/$NAME.bin"
+    "$HERE/fnlib.c" -I"$FNLIB" -L"$FNLIB" -lfujinet-pmd85-$FNVER.lib -o "$R2R/$NAME.bin"
 python3 "$ROOT/tools/pmd85/memcheck.py" "$R2R/$NAME.map" 0x7D00
 # the PMD 85 ROM module (.rmm), which can be used with FujiNet
 python3 "$ROOT/tools/pmd85/mkrmm.py" --two-stage-label \

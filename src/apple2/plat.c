@@ -22,6 +22,7 @@
 #include "sound.h"
 #include "gfxcodes.h"
 #include "game.h"
+#include "fujinet-fuji.h"
 
 #define CATCH_UP 30             /* jiffies behind: past this (a stall), let them go */
 
@@ -154,7 +155,10 @@ void plat_init(void)
 void plat_quit(void)
 {
     hgr_off();
-    exit(0);
+    fuji_set_boot_mode(FUJI_BOOT_MODE_LOBBY);
+    __asm__("bit $C082");               /* ROM in */
+    __asm__("dec $03F4");               /* spoil the power-up byte: a cold start */
+    __asm__("jmp ($FFFC)");
 }
 
 /* The //e's blank is polled, and the shared code has stretches longer than

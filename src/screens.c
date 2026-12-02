@@ -24,6 +24,9 @@
 #ifndef HINT_LR
 #define HINT_LR "(LEFT/RIGHT)"
 #endif
+#ifndef HINT_LEAVE
+#define HINT_LEAVE "ESC: LEAVE    M: SOUND"
+#endif
 
 uint8_t prev_dir;
 
@@ -144,7 +147,7 @@ void wait_state(void)
     wait_sound_hint();
 #else
     gfx_clear_row(24);
-    centre(24, "ESC: LEAVE    M: SOUND", 0, 40);
+    centre(24, HINT_LEAVE, 0, 40);
 #endif
 }
 

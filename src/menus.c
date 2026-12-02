@@ -234,6 +234,9 @@ uint8_t table_list(void)
 #ifdef __AMIGA__
     centre(24, "ESC: TITLE", 0, 40);
 #endif
+#ifdef QUIT_ROOMS
+    centre(24, QUIT_HINT, 0, 40);
+#endif
     gfx_show();
     sel = 0;
     for (;;) {
@@ -250,10 +253,14 @@ uint8_t table_list(void)
 #else
         tick();
 #endif
-#ifdef __H89__
+#if defined(__H89__) || defined(QUIT_ROOMS)
         if (ev_key == KEY_ESC) {
             net_close();
+#ifdef QUIT_ROOMS
+            plat_quit();
+#else
             return 0;                   /* back to the title, where ESC quits */
+#endif
         }
 #endif
         net_poll();

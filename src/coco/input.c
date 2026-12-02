@@ -2,10 +2,10 @@
  * input.c -- keyboard and the right joystick on the CoCo 1/2 and 3.
  *
  * Keys: the arrows walk, SPACE (or the joystick button) is the button,
- * ENTER ends a name, BREAK leaves the table (and the title), CLEAR swaps
- * the artifact colours (on the CoCo 3, RGB and composite), SHIFT-CLEAR
- * turns the sound off and on (so does M). LEFT is also the rub-out key
- * for typing a name.
+ * ENTER ends a name, BREAK leaves the table (and quits from the title and
+ * the room list), CLEAR swaps the artifact colours (on the CoCo 3, RGB and
+ * composite), SHIFT-CLEAR turns the sound off and on (so does M). LEFT is
+ * also the rub-out key for typing a name.
  *
  * The keyboard is a matrix: PIA0 B ($FF02) drives a column low, A ($FF00)
  * reads the rows (0 = pressed). The IRQ scans it every frame (plat.c) and

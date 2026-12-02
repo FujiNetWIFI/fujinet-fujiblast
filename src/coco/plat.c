@@ -28,6 +28,7 @@
 #include "gfx.h"
 #include "input.h"
 #include "plat.h"
+#include "fujinet-fuji.h"
 #include "sound.h"
 
 #define CATCH_UP 30             /* jiffies behind: past this (a stall), let them go */
@@ -222,12 +223,11 @@ void plat_init(void)
 
 void plat_quit(void)
 {
+    fuji_set_boot_mode(FUJI_BOOT_MODE_LOBBY);
     asm {
         orcc    #$50
         clr     $0071           ; cold start
-#ifndef COCO3
-        sta     $FFDE           ; ROM back in
-#endif
+        sta     $FFDE           ; ROM back in (the reset code is BASIC's)
         jmp     [$FFFE]
     }
 }
