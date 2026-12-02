@@ -35,7 +35,7 @@ python3 tools/a26/mktail.py "$OUT/mtail.lst" \
     FNRW,FNARM,FNCHK,FNBEG,FNPB,FNPW,FNLNCH,FNGO,FNACK,FNROWA,FNCHR,FNSPC > "$OUT/tail.inc"
 tail -1 "$OUT/tail.inc" | sed 's/^; */  tail: /'
 
-BANKS="boot arena compose net play screens netdec - - - - - - - -"
+BANKS="boot arena compose net play screens netdec jobs - - - - - - -"
 parts=(); lsts=()
 for b in $BANKS; do
     [ "$b" = "-" ] && b=stub

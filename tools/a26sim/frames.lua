@@ -13,11 +13,30 @@
 -- Without DRIVE_LUA it boots and sits wherever it lands.
 if os.getenv("DRIVE_LUA") then dofile(os.getenv("DRIVE_LUA")) end
 
+-- lines from the CPU clock (76 cycles a line): MAME's a2600p runs at
+-- 1182298 Hz, where the game's PAL frames are 311 lines (A26_LINES=311)
 local NLINES = tonumber(os.getenv('A26_LINES') or '262')
-local FRAME = (NLINES == 312) and (1 / 50.0) or (1 / 59.92)
-local LINE  = FRAME / NLINES
+local CLK = tonumber(os.getenv('A26_CLK') or '') or ((NLINES > 300) and 1182298 or 1193182)
+local LINE  = 76 / CLK
 local hist  = {}
 local last, lastbank, n, bad = nil, 0, 0, 0
+
+-- the render guard: the planes change only between pictures. A blit fire
+-- (FH_BGO, $1DFA) or a text-row render (FH_TEND, $1DF2) while VBLANK is off
+-- lands on what the kernel is reading.
+local vis, guard = false, 0
+_G._vbtap = manager.machine.devices[":maincpu"].spaces["program"]:install_write_tap(0x01, 0x01, "vblank", function(off, data, mask)
+    vis = (data & 0x02) == 0
+end)
+_G._guard = manager.machine.devices[":maincpu"].spaces["program"]:install_write_tap(0x1DF2, 0x1DFA, "planes", function(off, data, mask)
+    if vis and (off == 0x1DFA or off == 0x1DF2) then
+        guard = guard + 1
+        if guard <= 10 then
+            print(string.format("GUARD: %s during the picture at pc=%04X",
+                off == 0x1DFA and "a blit" or "a text render", manager.machine.devices[":maincpu"].state["PC"].value))
+        end
+    end
+end)
 
 local function report()
     local keys = {}
@@ -26,7 +45,8 @@ local function report()
     local out = {}
     for _, k in ipairs(keys) do out[#out+1] = string.format("%d:%d", k, hist[k]) end
     print("LINES " .. table.concat(out, " "))
-    print(string.format("FRAMES: %d of %d were not 262 lines", bad, n))
+    print(string.format("FRAMES: %d of %d were not %d lines", bad, n, NLINES))
+    print(string.format("GUARD: %d plane writes during the picture", guard))
 end
 
 local sp = manager.machine.devices[":maincpu"].spaces["program"]
@@ -34,10 +54,10 @@ local zp = dofile(os.getenv("A26_ZP") or "build/a26/zp.lua")
 local function z(k) return sp:read_u8(zp[k]) end
 local sw, lastsw, lastsw2 = {}, {}, {}
 _G._swtap = sp:install_write_tap(0x1D80, 0x1D8F, "bank", function(off, data, mask)
-    sw[#sw + 1] = string.format("%d@%.0f", off - 0x1D80, (manager.machine.time:as_double() - (_G._t0 or 0)) / (1 / 59.92 / 262))
+    sw[#sw + 1] = string.format("%d@%.0f", off - 0x1D80, (manager.machine.time:as_double() - (_G._t0 or 0)) / LINE)
 end)
 _G._tw = sp:install_write_tap(0x296, 0x296, "tim64t", function(off, data, mask)
-    sw[#sw + 1] = string.format("T%d@%.0f", data, (manager.machine.time:as_double() - (_G._t0 or 0)) / (1 / 59.92 / 262))
+    sw[#sw + 1] = string.format("T%d@%.0f", data, (manager.machine.time:as_double() - (_G._t0 or 0)) / LINE)
 end)
 local hi = 0
 _G._intim = sp:install_read_tap(0x284, 0x284, "intim", function(off, data, mask)
@@ -60,7 +80,7 @@ _G._frames = sp:install_write_tap(0x00, 0x00, "vsync", function(off, data, mask)
         if lines ~= NLINES then
             bad = bad + 1
             _G._big = (_G._big or 0)
-            if (lines > NLINES or lines < NLINES - 7) and t > 6 and _G._big < 8 then _G._big = _G._big + 1; print(string.format("BIG %d lines at %.2fs: prev[%s] this[%s]  [REQ=%X LEFT=%02X CROW=%02X CREG=%02X]", lines, t, table.concat(lastsw2, " "), table.concat(lastsw, " "), z("LREQ"), z("RLEFT"), z("CROW"), z("CREG"))) end
+            if (lines > NLINES or lines < NLINES - 7) and t > 6 and _G._big < 8 then _G._big = _G._big + 1; print(string.format("BIG %d lines at %.2fs: prev[%s] this[%s]  [REQ=%X LEFT=%02X CROW=%02X CREG=%02X KT3=%02X LTMO=%02X LF=%02X]", lines, t, table.concat(lastsw2, " "), table.concat(lastsw, " "), z("LREQ"), z("RLEFT"), z("CROW"), z("CREG"), z("KT3"), z("LTMO"), z("LFLAGS"))) end
             if bad <= 60 then
                 print(string.format("BAD FRAME #%d: %d lines at %.2fs  reads=%d prev: REQ=%X LEFT=%02X DST=%X CROW=%02X CREG=%02X LF=%02X ACT=%X",
                                     bad, lines, t, last_reads, z("LREQ"), z("RLEFT"), z("DST"), z("CROW"), z("CREG"), z("LFLAGS"), z("LACT")))

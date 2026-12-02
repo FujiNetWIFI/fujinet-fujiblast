@@ -1,18 +1,23 @@
 ; arena.asm -- bank 1: the arena kernel and its frame.
 ;
-; The spike's kernel (tools/a26/mkspike.py's pair code), reading the six
-; playfield tables from the cartridge's planes. One frame:
-;   overscan end -> VSYNC -> vblank (bomber jobs) -> HUD text row ->
-;   position player 0 -> the 11 tile rows -> status text row -> pad
-; then a hop to the compose bank for the overscan's work; it returns here.
+; One frame:
+;   overscan end -> VSYNC -> vblank (a hop: compose units, then the jobs bank
+;   builds player 1's jobs) -> HUD text row -> position player 0 -> the 11
+;   tile rows -> status text row -> pad
+; then a hop chain through the overscan (play, net, netdec, compose) that
+; comes back here.
+;
+; The kernel (build/a26/rows.inc, tools/a26/mkarena.py) keeps Y = the entry
+; index the whole way down: every row's PF tables, and both players' shape
+; pointers, are indexed by it, so a seam must never touch Y.
         CPU     6502UNDOC
         INCLUDE "vcs.inc"
         INCLUDE "fujinet.inc"
         INCLUDE "fbdefs.inc"
         INCLUDE "../../build/a26/tail.inc"
 
-P0H     EQU     7
-P1H     EQU     7
+P0H     EQU     6               ; the bombers' rows (entries)
+P1H     EQU     6
 
 MT0     EQU     PFT0
 MT1     EQU     PFT1
@@ -20,32 +25,45 @@ MT2     EQU     PFT2
 MT3     EQU     PFT3
 MT4     EQU     PFT4
 MT5     EQU     PFT5
-RCA     EQU     FNTEXT+109      ; row colours: plane 0 / plane 1, byte 109+row
-RCB     EQU     FNTEXT+$80+109
+RCB     EQU     FNTEXT+$80+109  ; row colours: plane 1, byte 109+row
 
         ORG     $1000
 AENTRY: lda     MENT
         cmp     #ENVB
         beq     AVB
+        cmp     #ENBLANK
+        beq     ABL
         cmp     #ENENTER
         bne     AFR
+; a new arena: its first frame is blank, the planes are set up while its
+; picture's time goes by (every frame stays 262 lines)
+        jsr     FSTART
+AE1:    bit     TIMINT
+        bpl     AE1
+        sta     WSYNC
+        lda     #VITIM          ; (VBLANK stays on)
+        sta     TIM64T
+        lda     #(BKARENA<<4)|ENBLANK
+        sta     MRET
+        lda     #ENARENA        ; the compose bank sets the planes up
+        sta     MENT
+        lda     #BKCOMP
+        jmp     MGOTO
+ABL:    bit     TIMINT
+        bpl     ABL
+        sta     WSYNC
         lda     #OSTIM
         sta     TIM64T
-        lda     #(BKARENA<<4)|ENFRAME
-        sta     MRET
-        lda     #ENARENA        ; a new arena: the compose bank sets the planes up
-        sta     MENT
-        lda     #BKCOMP
-        jmp     MGOTO
+        jmp     AOS
 AFR:    jsr     FSTART
-        lda     #(BKARENA<<4)|ENVB
-        sta     MRET
-        lda     #ENWORK         ; the vblank's hop: one compose unit
+        lda     #(BKJOBS<<4)|ENWORK ; the vblank's hop: the walker, compose units,
+        sta     MRET            ;   then the jobs
+        lda     #ENWALK
         sta     MENT
-        lda     #BKCOMP
+        lda     #BKPLAY
         jmp     MGOTO
 AVB:    jsr     FBODY
-        lda     #(BKARENA<<4)|ENFRAME
+AOS:    lda     #(BKARENA<<4)|ENFRAME
         sta     MRET
         lda     #ENWORK         ; the overscan's hop: the walker, then the link
         sta     MENT
@@ -68,22 +86,18 @@ FSTART: bit     TIMINT
         lda     #VBTIM
         sta     TIM64T
         inc     MFRAME
-        bne     FS1
-        inc     MFRAMEH
 FS1:    rts
 
 FBODY:
 
-; ---- vblank work ----
+; ---- vblank work (the jobs are built: the jobs bank ran last) ----
         lda     #0
         sta     CTRLPF
         sta     NUSIZ0
         sta     NUSIZ1
-        jsr     BUILDJOBS
-        lda     #0
         sta     ROW
         jsr     TXTPOS          ; players for the text, two lines
-        lda     HTXT
+        lda     #C_TEXT
         sta     COLUP0
         sta     COLUP1
 DVBLP:  bit     TIMINT
@@ -106,43 +120,66 @@ DVBLP:  bit     TIMINT
         ldx     #0
         jsr     POSOBJ
         sta     WSYNC
-        sta     HMOVE
-        lda     #C_FLOOR
-        sta     COLUBK
-        lda     P0COL           ; (bit 0: face left, the shape mirrored)
-        sta     COLUP0
-        and     #1
-        asl     a
-        asl     a
-        asl     a
-        sta     REFP0
-        lda     #0
-        sta     VDELP0
-        sta     VDELP1
-        ldy     #0              ; entry index (NUSIZ is still 0)
+        sta     HMOVE           ; 3
+        lda     #C_FLOOR        ; 5
+        sta     COLUBK          ; 8
+        lda     P0COL           ; 11 (bit 0: face left, the shape mirrored)
+        sta     COLUP0          ; 14
+        and     #1              ; 16
+        asl     a               ; 18
+        asl     a               ; 20
+        asl     a               ; 22
+        sta     REFP0           ; 25
+        sta     HMCLR           ; 28: 25 after the HMOVE; the seams' HMOVEs move player 1 only
+        lda     #0              ; 30
+        sta     VDELP1          ; 33: player 1 direct (line A's `stx GRP1`)
+        sta     GRP0            ; 36: (delayed) player 0 at the seam above row 0: none
+        tax                     ; 38: ...nor player 1
+        tay                     ; 40: entry index
+        lda     #1              ; 42
+        sta     VDELP0          ; 45: player 0 held until line A's GRP1 store
 
-; ---- the seam: one line, plus two on a row where player 1 moves ----
+; ---- the seam: three lines, always (a row where player 1 moves uses them;
+; the rows below never move when the jobs change). For the players it is one
+; more entry, the virtual one under the row above (fbdefs.inc): both show its
+; row and fetch the next with the old pointer, then step the pointer on.
+; In: Y = the row's first entry, X = player 1's seam row, GRP0 (delayed)
+; player 0's. ----
 SEAM0:  sta     WSYNC
-        lda     #0
-        sta     PF0
-        sta     PF1
-        sta     PF2
-        sta     HMP0            ; HMOVE strobes below must move player 1 only
-        ldx     ROW
-        cpx     #ROWS
-        bne     SEAMGO
+        stx     GRP1            ; 3: player 1's seam row; latches player 0's
+        lda     #0              ; 5
+        sta     PF0             ; 8
+        sta     PF1             ; 11
+        sta     PF2             ; 14
+        ldx     ROW             ; 17
+        cpx     #ROWS           ; 19
+        bne     SEAMGO          ; 22
         jmp     ARENADONE
-SEAMGO: lda     RCB,x
-        sta     CB
-        cpx     NSEAM
-        beq     JOB
-        inc     ROW
+SEAMGO: lda     RCB,x           ; 26
+        sta     CB              ; 29
+        cpx     NSEAM           ; 32
+        beq     JOB             ; 35
+        inc     ROW             ; 39
+        lda     #P0H-1          ; 41: player 0 at entry 0
+        dcp     P0CNT           ; 46
+        bcs     SG1             ; 48
+        lda     #0              ; 50
+        db      $2C             ; 54 (bit abs: skips the fetch)
+SG1:    lda     (P0PTR),y       ; 54
+        sta     GRP0            ; 57 (delayed: from line A on)
+        inc     P0PTR           ; 62
+        sta     WSYNC           ; (SEAM1's line)
+        lax     (P1PTR),y       ; 5: player 1 at entry 0
+        inc     P1PTR           ; 10
+        sta     WSYNC           ; (SEAM2's)
         jmp     P0A
 
-JOB:    inc     ROW
-        ldx     JOBI
-        lda     JX,x
-        jmp     SEAM1
+; a job row: player 1 shows nothing in it (the jobs bank: the previous one is
+; done with); position it, then its pointer
+JOB:    inc     ROW             ; 40
+        ldx     JOBI            ; 43
+        lda     JX,x            ; 47
+        jmp     SEAM1           ; 50
 
 ; SEAM1: the coarse position of player 1 (the classic divide by 15).
 SEAM1:  sta     WSYNC
@@ -159,36 +196,29 @@ SPOS:   sbc     #15
         asl     a
         sta     HMP1
         sta     RESP1
-; SEAM2: HMOVE at the start of the line, then the job's cells.
+; SEAM2: HMOVE at the start of the line; the job's colour and pointer; both
+; players at entry 0.
         sta     WSYNC
-        sta     HMOVE
-        lda     JCOL,x
-        sta     COLUP1
-        lda     JTOP,x
-        sta     MTMP
-        tay
-        lda     E2MOD,y         ; 7 + (top - 7*row)
-        clc
-        adc     #P1H
-        sta     P1CNT
-        lda     JCOL,x          ; bit 0: the walking frame
-        and     #1
-        asl     a
-        asl     a
-        asl     a
-        clc
-        adc     #SHAPES&$FF
-        sec
-        sbc     MTMP
-        sta     P1PTR
-        lda     #SHAPES>>8
-        sbc     #0
-        sta     P1PTR+1
-        inx
-        stx     JOBI
-        lda     JROW,x
-        sta     NSEAM
-        jmp     P0A
+        sta     HMOVE           ; 3
+        lda     JCOL,x          ; 7
+        sta     COLUP1          ; 10
+        lda     JPL,x           ; 14
+        sta     P1PTR           ; 17 (the high byte is constant: the jobs bank)
+        inx                     ; 19
+        stx     JOBI            ; 22
+        lda     JROW,x          ; 26
+        sta     NSEAM           ; 29
+        lda     #P0H-1          ; 31: player 0 at entry 0
+        dcp     P0CNT           ; 36
+        bcs     S2A             ; 38
+        lda     #0              ; 40
+        db      $2C             ; 44
+S2A:    lda     (P0PTR),y       ; 44
+        sta     GRP0            ; 47
+        inc     P0PTR           ; 52
+        lax     (P1PTR),y       ; 57: player 1 at entry 0
+        inc     P1PTR           ; 62
+        jmp     P0A             ; 65
 
         INCLUDE "../../build/a26/rows.inc"
 
@@ -196,12 +226,12 @@ SPOS:   sbc     #15
 ARENADONE:
         lda     #0
         sta     GRP0
-        sta     GRP1
+        sta     GRP1            ; (latches the delayed GRP0)
         sta     WSYNC           ; the bottom wall band: one line (TXTPOS blacks
         lda     #C_WALL         ;   the background again inside its HBLANK)
         sta     COLUBK
         jsr     TXTPOS
-        lda     HTXT
+        lda     #C_TEXT
         sta     COLUP0
         sta     COLUP1
         ldy     #20*FNTCLH
@@ -211,175 +241,39 @@ DFPAD:  bit     TIMINT
         sta     WSYNC
         lda     #2
         sta     VBLANK
-        ldx     JOBI            ; each job's seam is 2 lines the kernel may not
-        lda     OSTAB,x         ;   have: take them out of the overscan
-        sta     TIM64T
-        rts
-
-; ------------------------------------------------- the bomber jobs (vblank)
-; Own bomber -> player 0 (steady). The others -> player 1's job list, sorted
-; by top entry; a bomber whose window starts at or before the previous
-; one's last row is dropped this frame.
-BUILDJOBS:
-        ldx     MYSEAT
-        lda     BY,x
-        tay
-        lda     YENT,y
-        sta     P0TOP
-        clc
-        adc     #P0H
-        sta     P0CNT
-        lda     BX,x
-        jsr     XPIX
-        sta     P0X
-        lda     BDIR,x          ; the frame: the way I face, walking toggles it
-        and     #3
-        tay
-        lda     DIRSH,y
-        sta     MTMP
-        lda     REFTAB,y
-        sta     MTMP2
-        lda     BDIR,x
-        and     #4
-        beq     BP1
-        lda     MFRAME
-        and     #8
-        beq     BP1
-        inc     MTMP
-BP1:    lda     MTMP
-        asl     a
-        asl     a
-        asl     a
-        clc
-        adc     #SHAPES&$FF
-        sec
-        sbc     P0TOP
-        sta     P0PTR
-        lda     #SHAPES>>8
-        sbc     #0
-        sta     P0PTR+1
-        lda     SEATCOL,x
-        ora     MTMP2
-        sta     P0COL
-; the others: candidate tops. Shown: the seated; in play, only the alive.
-        lda     SEATED
-        ldy     PHASE
-        cpy     #PH_PLAY
-        bne     BJ0
-        and     ALIVE
-BJ0:    sta     BVIS
-        lda     #0
-        sta     TUSED           ; bit s: s is a candidate
-        ldx     #3
-BJ1:    cpx     MYSEAT
-        beq     BJ2
-        lda     BVIS
-        and     SBITS,x
-        beq     BJ2
-        lda     TUSED
-        ora     SBITS,x
-        sta     TUSED
-        ldy     BY,x
-        lda     YENT,y
-        sta     TEOP,x
-BJ2:    dex
-        bpl     BJ1
-; selection: k = 0.. the candidate with the smallest top
-        lda     #0
-        sta     JOBI
-        sta     TLAST           ; the previous job's last row + 1
-        ldy     #0              ; jobs built
-BJ3:    lda     TUSED
-        beq     BJEND
-        ldx     #$FF            ; best seat
-        lda     #$FF
-        sta     MTMP            ; best top
-        stx     MTMP2
-        ldx     #3
-BJ4:    lda     TUSED
-        and     SBITS,x
-        beq     BJ5
-        lda     TEOP,x
-        cmp     MTMP
-        bcs     BJ5
-        sta     MTMP
-        stx     MTMP2
-BJ5:    dex
-        bpl     BJ4
-        ldx     MTMP2
-        lda     TUSED           ; remove it from the candidates
-        eor     SBITS,x
-        sta     TUSED
-        ldx     MTMP            ; its top entry
-        lda     E2ROW,x
-        sta     BJROW
-        clc
-        adc     #1              ; TLAST is (last row + 1): 0 = none
-        cmp     TLAST
-        beq     BJ3             ; not past the previous window: drop
-        bcc     BJ3
-        lda     BJROW
-        sta     JROW,y
-        lda     MTMP
-        sta     JTOP,y
-        clc
-        adc     #P1H-1
-        tax
-        lda     E2ROW,x
-        clc
-        adc     #1
-        sta     TLAST
-        ldx     MTMP2
-        lda     SEATCOL,x
-        sta     JCOL,y
-        lda     BDIR,x          ; walking: bit 0 of the colour picks the other frame
-        and     #4
-        beq     BJW
-        lda     MFRAME
-        and     #8
-        beq     BJW
-        lda     JCOL,y
-        ora     #1
-        sta     JCOL,y
-BJW:
-        lda     BX,x
-        jsr     XPIX
-        sta     JX,y
-        iny
-        cpy     #NJOBS
-        bne     BJ3
-BJEND:  lda     #$FF
-        sta     P1CNT           ; player 1 idle until a job starts
-        sta     JROW,y
-        lda     JROW
-        sta     NSEAM
-        rts
-
-; XPIX -- world x (A) -> colour clock: x*3/4 + 2.
-XPIX:   sta     MTMP
-        lsr     a
-        lsr     a
-        eor     #$FF
-        sec
-        adc     MTMP            ; x - x/4 (carry stays set: x >= x/4)
-        adc     #1              ; + 2
+        lda     #OSTIM          ; the kernel is 183 lines, jobs or not: the visible
+        sta     TIM64T          ;   timer always ends the picture
         rts
 
         INCLUDE "textkern.inc"
 
 DSTART:
-SBITS:  DB      1,2,4,8
-SEATCOL: DB     $0E,$4C,$9C,$CC
-OSTAB:  DB      OSTIM,OSTIM,OSTIM,OSTIM-3+PAL
-DIRSH:  DB      2,4,0,4         ; up, right, down, left -> the shape pair
-REFTAB: DB      0,0,0,1         ; left is the right shape mirrored
-SHAPES: ; 6 shapes of 7 rows, 8 bytes apart: down, up, side; stand then walk
-        DB      $3C,$7E,$5A,$3C,$7E,$24,$66,0
-        DB      $3C,$7E,$5A,$3C,$7E,$28,$6C,0
-        DB      $3C,$7E,$7E,$3C,$7E,$24,$66,0
-        DB      $3C,$7E,$7E,$3C,$7E,$28,$6C,0
-        DB      $3C,$7E,$7A,$3C,$7E,$24,$66,0
-        DB      $3C,$7E,$7A,$3C,$7E,$18,$38,0
+        IF      * > P1BLK
+        ERROR   "the arena's code runs into player 1's shapes"
+        ENDIF
+        ORG     P1BLK
+; player 1's shapes, padded (fbdefs.inc): stand, then walk; the zeros after
+; the walk run on to P1Z's reach
+        DB      0,0,0,0,0,0
+        DB      $3C,$7E,$5A,$7E,$24,$66
+        REPT    71
+        DB      0
+        ENDM
+        DB      0,0,0,0,0,0
+        DB      $3C,$7E,$5A,$7E,$28,$6C
+        REPT    77
+        DB      0
+        ENDM
+        IF      * <> P1S1+83
+        ERROR   "player 1's shapes are not where fbdefs.inc says"
+        ENDIF
 
-        INCLUDE "../../build/a26/ptab.inc"
+        ORG     SHAPES
+; player 0: 6 shapes of 6 rows, 8 bytes apart: down, up, side; stand then walk
+        DB      $3C,$7E,$5A,$7E,$24,$66,0,0
+        DB      $3C,$7E,$5A,$7E,$28,$6C,0,0
+        DB      $3C,$7E,$7E,$7E,$24,$66,0,0
+        DB      $3C,$7E,$7E,$7E,$28,$6C,0,0
+        DB      $3C,$7E,$7A,$7E,$24,$66,0,0
+        DB      $3C,$7E,$7A,$7E,$18,$38,0,0
         END

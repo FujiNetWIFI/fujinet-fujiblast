@@ -26,6 +26,8 @@ TXMOVE  EQU     3               ; M every (TXMOVE+1) frames
 TXPING  EQU     150             ; keepalive: 2-frame units (300 frames)
 CREDIT  EQU     48
 LTMOMAX EQU     240
+WGATE   EQU     14              ; ticks a WRITE post needs besides a tick a byte
+WDEFER  EQU     8               ; frames one may wait (the HELLO never fits)
 
 WT_H    EQU     'H'
 WT_M    EQU     'M'
@@ -39,7 +41,14 @@ PROTOV  EQU     1
 
         ORG     $1000
 NENTRY: jsr     LINK
-        lda     #ENWORK         ; on to the decode bank, which hands back
+        lda     MRET            ; the arena's overscan: a compose unit first, so
+        cmp     #(BKARENA<<4)|ENFRAME ; a stream that keeps the decoder busy
+        bne     NE1             ;   cannot hold the screen back
+        lda     #ENCPRE
+        sta     MENT
+        lda     #BKCOMP
+        jmp     MGOTO
+NE1:    lda     #ENWORK         ; on to the decode bank, which hands back
         sta     MENT
         lda     #BKDEC
         jmp     MGOTO
@@ -85,6 +94,7 @@ LKDONE: lda     FNERR
         bne     LKFAIL
         jsr     FNACK
         bne     LKFAIL
+        sta     LTMO            ; (A = 0) idle: it counts a WRITE's waits now
         ldx     LREQ
         lda     #LQ_NONE
         sta     LREQ
@@ -145,7 +155,54 @@ LKP0:   lda     LFLAGS
         jmp     POSTOPEN        ; (first time only)
 LKP1:   jsr     WANTW           ; anything to say? Z clear: yes
         beq     LKP2
-        jmp     POSTWRITE
+LKPC:   lda     KT2             ; its cost: ~700 cycles + 65 a byte, and 3 ticks
+        clc                     ;   home (tools/a26sim/costs.lua: C 999, M 1139,
+        adc     #WGATE          ;   A 1266 cycles)
+        sta     MTMP
+        bit     TIMINT          ; (the latch before INTIM: reading INTIM after
+        bmi     LKPD            ;   it underflowed would clear it)
+        lda     INTIM
+        cmp     MTMP
+        bcs     LKPW
+        lda     #WM_C           ; too big for what is left: without the credit,
+        ldx     #6              ;   then without the move (both come again; the
+        jsr     WDROP           ;   move goes before an action: the server
+        beq     LKPC            ;   checks a drop against where it has me)
+        lda     #WM_M
+        ldx     #9
+        jsr     WDROP
+        beq     LKPC
+        lda     LTMO            ; (idle: it counts the frames a WRITE waited)
+        cmp     #WDEFER
+        bcc     LKPD
+        lda     MSCR            ; waited long enough (the HELLO never fits an
+        cmp     #SC_CONN        ;   overscan): connecting, the screen's bank
+        bne     LKPW            ;   gives it a blank frame's picture time;
+        lda     #(BKSCR<<4)|ENENTER ; elsewhere it goes now, whatever it costs
+        sta     MRET
+        rts
+LKPD:   inc     LTMO            ; not in this overscan: next frame
+        rts
+; WDROP -- take frame A (X bytes) out of the WRITE if it has others too.
+; Z set: dropped.
+WDROP:  stx     MTMP
+        tax
+        and     KT3
+        beq     WD9             ; not in it
+        cmp     KT3
+        beq     WD9             ; all of it: keep (Z clear below)
+        txa
+        eor     KT3
+        sta     KT3
+        lda     KT2
+        sec
+        sbc     MTMP
+        sta     KT2
+        lda     #0
+        rts
+WD9:    lda     #1
+        rts
+LKPW:   jmp     POSTWRITE
 LKP2:   lda     LPOLL
         beq     LKP3
         dec     LPOLL
@@ -396,26 +453,8 @@ PW4:    lda     KT3
         ldx     #2
         jsr     ENCODE
 PW5:    lda     KT3
-        and     #WM_A
-        beq     PW6
-        lda     #WT_A
-        sta     RAW
-        lda     MFRAME          ; the seq: never 0
-        ora     #1
-        sta     RAW+1
-        lda     LACT
-        sta     RAW+2
-        lda     LA1
-        sta     RAW+3
-        lda     LA2
-        sta     RAW+4
-        ldx     #5
-        jsr     ENCODE
-        lda     #0
-        sta     LACT
-PW6:    lda     KT3
         and     #WM_M
-        beq     PW7
+        beq     PW6
         lda     #WT_M
         sta     RAW
         ldx     MYSEAT
@@ -429,6 +468,27 @@ PW6:    lda     KT3
         sta     RAW+4
         ldx     #5
         jsr     ENCODE
+PW6:    lda     KT3
+        and     #WM_A
+        beq     PW7
+        lda     #WT_A
+        sta     RAW
+        ldx     LASEQ           ; the seq: one more than the last, never 0 (the
+        inx                     ;   server drops an action that repeats it)
+        bne     PWS
+        inx
+PWS:    stx     LASEQ
+        stx     RAW+1
+        lda     LACT
+        sta     RAW+2
+        lda     LA1
+        sta     RAW+3
+        lda     LA2
+        sta     RAW+4
+        ldx     #5
+        jsr     ENCODE
+        lda     #0
+        sta     LACT
 PW7:    lda     KT3
         and     #WM_P
         beq     PW8

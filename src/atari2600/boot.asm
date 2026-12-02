@@ -7,6 +7,15 @@
         INCLUDE "fbdefs.inc"
         INCLUDE "../../build/a26/tail.inc"
 
+; Boot waits on the cartridge (a socket CLOSE, the appkeys) for as long as the
+; FujiNet takes; BGO keeps blank 262-line frames going meanwhile, so the TV
+; keeps its sync and the first screen's first frame is on time. A frame: VSYNC
+; (3 lines), T1024T 19 (256 lines exactly), then TIM64T into the frame's last
+; line (261; PAL 310: the game's PAL frames are 311 lines).
+BPH     EQU     POOL+20         ; 0: the 256 lines; 1: the last stretch
+BPLAST  EQU     2+58*PAL        ; that stretch (ticks): from line 260 into 261 (PAL 310)
+BGTMO   EQU     5               ; ~9 s at ~33 cycles a poll
+
         ORG     $1000
 COLD:   sei
         cld
@@ -19,7 +28,13 @@ CLR:    sta     $80,x
         cpx     #$76            ; $80-$F5; the stack ($F6-$FF) is left alone
         bne     CLR
         sta     VSYNC
-        sta     VBLANK
+        lda     #2              ; blank until the first frame: boot draws nothing,
+        sta     VBLANK          ;   and the cart renders text rows meanwhile
+        lda     #1              ; the first VSYNC when the running timer ends (a
+        sta     BPH             ;   restart from the overscan: on line 262)
+BW0:    bit     TIMINT
+        bpl     BW0
+        jsr     BPOLL
         jsr     FNARM
         jsr     FNCHK
         beq     COLD1
@@ -34,7 +49,7 @@ NOCART: lda     #$44            ; no cartridge answering: a red screen
         lda     #0
         sta     FNNPR
         jsr     FNBEG
-        jsr     FNGO
+        jsr     BGO
 ; the path buffers survive a console RESET: empty all four, leave 1 selected
 COLD1:  ldx     #FP_SEL0
 COLD2:  txa
@@ -68,8 +83,6 @@ H3:     lda     STAS,x
         bne     H3
 H4:     lda     #0
         sta     FNRSEL+FH_TEND
-        lda     #$0E
-        sta     HTXT
 
 ; identity: the player's name (appkey 0) and the room (appkey 0x10)
         lda     #AKNAMEK
@@ -125,12 +138,59 @@ BN1:    lda     TABLE
         jmp     BN4
 BN2:    lda     #SC_CONN
 BN4:    sta     MSCR
-BN3:    lda     #ENENTER
+BN3:    jsr     BPOLL           ; hand over in a frame's last stretch: the screen
+        lda     BPH             ;   bank's VSYNC then falls on line 262
+        beq     BN3
+        lda     #ENENTER
         sta     MENT
         lda     #BKSCR
         jmp     MGOTO
 
         INCLUDE "blit.inc"
+
+; BGO -- FNGO with the frames kept: launch, then wait for the cart's answer.
+BGO:    jsr     FNLNCH
+        lda     #BGTMO
+        sta     FNCNT
+BG2:    ldy     #0
+BG3:    ldx     #0
+BG4:    lda     FNACKS          ; published last: a match means all is there
+        cmp     FNSEQ
+        beq     BG5
+        jsr     BPOLL
+        dex
+        bne     BG4
+        dey
+        bne     BG3
+        dec     FNCNT
+        bne     BG2
+        lda     #FNEWAIT
+        rts
+BG5:    lda     FNERR
+        rts
+
+; BPOLL -- the blank frames' clock (A only).
+BPOLL:  bit     TIMINT
+        bpl     BPR
+        lda     BPH
+        bne     BPB
+        sta     WSYNC           ; the 256 lines are up: line 260
+        lda     #BPLAST
+        sta     TIM64T          ; -> line 261 (PAL 310)
+        inc     BPH
+        rts
+BPB:    sta     WSYNC
+        lda     #2
+        sta     VSYNC
+        sta     WSYNC
+        sta     WSYNC
+        sta     WSYNC
+        lda     #0
+        sta     VSYNC
+        sta     BPH
+        lda     #19
+        sta     T1024T
+BPR:    rts
 
         INCLUDE "appkey.inc"
 

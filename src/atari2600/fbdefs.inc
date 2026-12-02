@@ -24,6 +24,7 @@ BKNET   EQU     3               ; the link engine and the decoder
 BKPLAY  EQU     4               ; the walker, input, actions
 BKSCR   EQU     5               ; the text screens
 BKDEC   EQU     6               ; the frame decoder
+BKJOBS  EQU     7               ; the arena's bomber jobs (vblank, after compose)
 NBANKS  EQU     15
 
 MGOTO   EQU     FNTAIL          ; the trampoline, first thing in the tail
@@ -35,6 +36,9 @@ ENWORK  EQU     2               ; a work bank: do this frame's hop
 ENENTER EQU     3               ; a display bank: a new screen, set it up
 ENVB    EQU     4               ; the arena: back from the vblank's compose hop
 ENARENA EQU     5               ; the compose bank: set the arena's planes up
+ENBLANK EQU     6               ; the arena: the blank first frame's set-up is done
+ENWALK  EQU     7               ; the play bank: the arena's vblank hop (the walker)
+ENCPRE  EQU     8               ; the compose bank: one unit before the decoder
 ; MRET = (bank << 4) | entry code: where a work bank hands back to
 
 ; ---------------- persistent zero page ----------------
@@ -50,8 +54,7 @@ ZPC     SET     ZPC+size
         VAR     MTMP2,1
         VAR     MENT,1          ; EN*: what the bank entered should do
         VAR     MRET,1          ; the entry code a display bank is re-entered with
-        VAR     MFRAME,1        ; free-running frame counter, 16 bits
-        VAR     MFRAMEH,1
+        VAR     MFRAME,1        ; free-running frame counter (8 bits)
         VAR     INCUR,1         ; input levels, active high: IN_*
         VAR     INPREV,1
 ; the screens
@@ -59,13 +62,14 @@ ZPC     SET     ZPC+size
 ; the arena
         VAR     P0X,1           ; player 0's colour clock
         VAR     P0COL,1
-        VAR     HTXT,1          ; the text rows' ink
+        VAR     LASEQ,1         ; the last action's sequence (the server drops a repeat)
 ; compose
         VAR     DIRTYL,1        ; dirty map rows, bit r of 11
         VAR     DIRTYH,1
         VAR     CROW,1          ; the row being composed, $FF = none
-        VAR     CREG,1          ; its next unit: $FF the prelude, else 0-5
-        VAR     CSET,1          ; art set offset: 0 quiet row, 126 busy row
+        VAR     CREG,1          ; its next unit: 0-5 a register, 6 the commit
+        VAR     CCOL,1          ; its odd-entry colour, poked at the commit
+        VAR     CMASK,1         ; the registers that changed (appended to PB_COMP)
 ; the game state the screens and the arena need
         VAR     BX,4            ; world x (units of 1/16 tile, 0-192)
         VAR     BY,4            ; world y (0-160)
@@ -131,25 +135,31 @@ POOL    EQU     ZPC
 ROW     EQU     POOL+0          ; tile row 0-10, then 11 = done
 NSEAM   EQU     POOL+1          ; the row at which player 1 changes bomber
 JOBI    EQU     POOL+2
-CA      EQU     POOL+3          ; this row's colours: even entries
-CB      EQU     POOL+4          ;   odd entries
-P0CNT   EQU     POOL+5
-P1CNT   EQU     POOL+6
-P0PTR   EQU     POOL+7          ; 2 bytes: shape - top entry
-P1PTR   EQU     POOL+9
+CB      EQU     POOL+4          ; this row's band colour (the other band: C_STATIC)
+P0CNT   EQU     POOL+5          ; player 0's window, counted down a (virtual) entry
+P0PTR   EQU     POOL+7          ; 2 bytes: SHAPES + 8*shape + seams - top
+P1PTR   EQU     POOL+9          ; 2 bytes: P1S0/P1S1 + seams - top (no counter: the
+                                ;   padded shapes read zero outside the bomber)
 NJOBS   EQU     3
 JROW    EQU     POOL+11         ; 4 bytes, $FF ends
 JX      EQU     POOL+15         ; 3
 JCOL    EQU     POOL+18
-JTOP    EQU     POOL+21
+JPL     EQU     POOL+21         ; 3: P1PTR's low byte at the job's seam
 POOLEND EQU     POOL+24
-; BUILDJOBS' own scratch (cells the kernel sets later, or sets after)
+; The kernel skips `lda (P0PTR),y` with a $2C (bit abs), whose dummy read is
+; at (P0PTR << 8) | opcode: bit 4 of the cell must be clear (A12 = 0), or the
+; read lands in the cart's write-only pages.
+        IF      (P0PTR&$10) <> 0
+        ERROR   "P0PTR: the skipped fetch would read the cartridge"
+        ENDIF
+; BUILDJOBS' own scratch (cells the kernel sets later, or sets after). JOBI
+; is POOL+2 = TEOP[2]: it is zeroed only after the jobs are emitted.
 TEOP    EQU     POOL+0          ; 4: but ROW is set after BUILDJOBS, NSEAM at its end
-TUSED   EQU     POOL+4
-TLAST   EQU     POOL+9
-BJROW   EQU     POOL+10
-P0TOP   EQU     POOL+23         ; (aliases JTOP[2]: used before the jobs are built)
-BVIS    EQU     POOL+22         ; (aliases JTOP[1], same reason)
+TUSED   EQU     POOL+4          ; candidates (bit = seat)
+TACC    EQU     POOL+9          ; accepted (P1PTR: set after)
+TLAST   EQU     POOL+10         ; the row bound of the selection (P1PTR+1: set after)
+P0TOP   EQU     POOL+23         ; (aliases JPL[2]: used before the jobs are built)
+BVIS    EQU     POOL+22         ; (aliases JPL[1], same reason)
 PH_WAIT EQU     0
 PH_COUNT EQU    1
 PH_PLAY EQU     2
@@ -164,7 +174,7 @@ SND     EQU     POOL+26         ; the sound effect's step (0 = silent)
 ; the text screens' persistent cells live on cells that are dead outside the
 ; arena (the compose bank's, and player 0's): the arena re-initialises them
 MTABL   EQU     CREG            ; its row-colour table
-MTABH   EQU     CSET
+MTABH   EQU     CCOL
 MSEL    EQU     P0X             ; a menu's selection
 MSHOW   EQU     P0COL           ; the value last drawn (ROUNDS)
 SC_WAIT EQU     1
@@ -278,10 +288,16 @@ DS_T_CNT EQU    8               ; T: count
 DS_T_REC EQU    9               ; T: the 24-byte record
 
 ; ---------------- the planes (arena mode) ----------------
-; Plane r holds playfield register r's table: 77 entries (11 rows x 7) from
+; Plane r holds playfield register r's table: 66 entries (11 rows x 6) from
 ; byte PFB. The map rows sit in the free bytes after them; text rows 0 (HUD)
 ; and 20 (status) are the cartridge's own.
 PFB     EQU     6
+; The rows' dirty REGISTER masks: plane 0, bytes 109+row (free in the arena).
+; The decoder ORs in the registers a map segment's columns reach (COLREGS);
+; compose takes and clears a row's mask when it starts the row, and redoes
+; only those registers.
+RMASK   EQU     FNTEXT+109
+RMASKB  EQU     109             ; (its plane byte offset, for a POKE)
 MAPB    EQU     83              ; first byte of a plane's map rows
 PFT0    EQU     FNTEXT+0*$80+PFB
 PFT1    EQU     FNTEXT+1*$80+PFB
@@ -291,7 +307,7 @@ PFT4    EQU     FNTEXT+4*$80+PFB
 PFT5    EQU     FNTEXT+5*$80+PFB
 ROWS    EQU     11
 COLS    EQU     13
-ENTS    EQU     7               ; entries (2 lines) a tile row
+ENTS    EQU     6               ; entries (2 lines) a tile row, after its 3-line seam
 
 ; tile codes (server/internal/proto)
 T_FLOOR EQU     0
@@ -314,12 +330,36 @@ T_KICK  EQU     16
 T_GLOVE EQU     17
 NTILES  EQU     18
 
-C_FLOOR EQU     $C2             ; the arena's colours (mkspike.py's)
-C_STATIC EQU    $2A
+; The bombers, in VIRTUAL entries: V = 7*row + k for a row's entries (k 0-5)
+; and 7*row + 6 for the 3-line seam under it, so both players go on through a
+; seam (a bomber crossing rows grows one line) and a standing one (y = 16*row:
+; V = 7*row) fills its row's six entries. A fetch is for the NEXT V: a
+; pointer is base + seams passed - top, the seams `inc` it.
+; Player 0: 6 shapes of 6 rows, 8 bytes apart (arena.asm), with a counter.
+; SHAPES + 8*shape - top + up to 11 seams never borrows or carries (top <= 70).
+SHAPES  EQU     $17C0
+        IF      ((SHAPES&$FF) < 70) || (((SHAPES+47+11)>>8) <> (SHAPES>>8))
+        ERROR   "SHAPES: a pointer would borrow or cross a page"
+        ENDIF
+; Player 1: its two shapes (stand, walk) padded with zeros, 6 before and to
+; index 76 after (P1S0/P1S1 = row 0), so it needs no counter. P1Z reads zeros
+; for any entry and seam count (the pointer before the first job). The block,
+; every pointer (P1Sn - 66 .. P1Sn + 11) and every fetch stay in one page.
+P1S0    EQU     $1650
+P1S1    EQU     P1S0+83
+P1Z     EQU     P1S1+6
+P1BLK   EQU     P1S0-6          ; the block: P1BLK .. P1S1+82
+        IF      (((P1S0-66)>>8) <> ((P1S1+82)>>8)) || ((P1S0&$FF) < 66)
+        ERROR   "P1S0/P1S1: the block or a pointer leaves its page"
+        ENDIF
+
+C_FLOOR EQU     $C2             ; the arena's colours (mkarena.py's)
+C_STATIC EQU    $08             ; the fixed band: columns, bombs, power-ups (stone)
+C_TEXT  EQU     $0E             ; the HUD and status rows' ink
 C_WALL  EQU     $74             ; the top and bottom wall bands
 
 ; path buffers
 PB_NAMES EQU    FP_SEL0         ; the names block, captured for the screens
 PB_HOST EQU     FP_SEL1         ; the server host (from appkey 0x10)
-PB_TABLE EQU    FP_SEL2         ; (spare)
+PB_COMP EQU     FP_SEL2         ; a row being composed: 6 registers x 6 entries
 PB_STREAM EQU   FP_SEL3         ; transient streams: compose rows, map runs

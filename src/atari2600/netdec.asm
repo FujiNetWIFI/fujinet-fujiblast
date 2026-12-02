@@ -20,14 +20,21 @@
         INCLUDE "fbdefs.inc"
         INCLUDE "../../build/a26/tail.inc"
 
-UMINB   EQU     12              ; ticks the decode leaves in the overscan
+UMINB   EQU     16              ; ticks a byte needs: the worst (661 cycles, a frame's
+                                ;   end) + the loop, the compose bank's look, home
 
         ORG     $1000
 DENTRY: lda     RLEFT           ; bytes of a reply still to decode?
         beq     DEN1
         jsr     DECODE
-DEN1:
-        lda     MRET            ; back to the display bank: low nibble = the
+DEN1:   lda     MRET            ; the arena's overscan: what is left composes
+        cmp     #(BKARENA<<4)|ENFRAME
+        bne     DEN2
+        lda     #ENWORK
+        sta     MENT
+        lda     #BKCOMP
+        jmp     MGOTO
+DEN2:   lda     MRET            ; back to the display bank: low nibble = the
         and     #$0F            ;   entry code, high nibble = its bank
         sta     MENT
         lda     MRET
@@ -39,14 +46,12 @@ DEN1:
 
 ; ---------------------------------------------------------------------------
 ; DECODE -- decode reply bytes while there are some and the timer allows.
-DECODE: lda     #PB_STREAM      ; the map runs are buffered here
-        sta     FNRSEL+FH_PATHO
-        lda     #FP_RST
-        sta     FNRSEL+FH_PATHO
+DECODE: lda     #PB_STREAM      ; the map runs are buffered here (a segment
+        sta     FNRSEL+FH_PATHO ;   may be waiting from the last hop: no reset)
 DLOOP:  bit     TIMINT          ; past zero INTIM free-runs: test the latch FIRST
         bmi     DSTOP
         lda     INTIM
-        cmp     #100            ; (more than a timer can hold: it underflowed between
+        cmp     #$F0            ; (more than a timer is set to: it underflowed between
         bcs     DLATCH          ;   the BIT and this read, which cleared the latch)
         cmp     #UMINB
         bcc     DSTOP
@@ -57,8 +62,7 @@ DLOOP:  bit     TIMINT          ; past zero INTIM free-runs: test the latch FIRS
         jsr     DBYTE
         dec     RLEFT
         bne     DLOOP
-DSTOP:  jsr     FLUSHSEG        ; the compose bank reuses the stream buffer
-        rts
+DSTOP:  rts                     ; (a segment waits for its run's end)
 DLATCH: lda     #1              ; put the latch back: one tick, and it is set again
         sta     TIM64T
         jmp     DSTOP
@@ -604,6 +608,11 @@ FLUSHSEG:
         lda     DMROW
         cmp     #$FF
         beq     FSR
+        lda     MSCR            ; the screen changed under a waiting segment:
+        cmp     #SC_ARENA       ;   the planes hold text rows now
+        beq     FS0
+        jmp     FS4
+FS0:
         lda     DMCOL
         sec
         sbc     DMSEG
@@ -631,7 +640,28 @@ FLUSHSEG:
 FS1:    lda     BITS8-8,x
         ora     DIRTYH
         sta     DIRTYH
-FS2:    lda     DMCOL
+FS2:    lda     #0              ; the registers its columns reach -> the row's mask
+        ldx     DMSEG
+FS3:    ora     COLREGS,x
+        inx
+        cpx     DMCOL
+        bne     FS3
+        ldx     DMROW
+        ora     RMASK,x
+        cmp     RMASK,x
+        beq     FS4             ; nothing new
+        pha
+        txa
+        clc
+        adc     #RMASKB
+        sta     CBD
+        lda     #0
+        sta     CBD+1
+        pla
+        ldx     #0
+        ldy     #FB_POKE
+        jsr     FBLIT
+FS4:    lda     DMCOL
         sta     DMSEG
         lda     #FP_RST
         sta     FNRSEL+FH_PATHO
@@ -668,4 +698,5 @@ CM3:    rts
 DSTART:
 TIMES12: DB     0,12,24,36,48,60,72,84,96,108,120,132,144
         INCLUDE "../../build/a26/netdata.inc"
+        INCLUDE "../../build/a26/colregs.inc"
         END

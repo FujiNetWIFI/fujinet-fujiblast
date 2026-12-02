@@ -42,7 +42,7 @@ AKCLOSE: lda    #FNDEVF
         jsr     AKGO
         lda     #0
         rts
-AKGO:   jsr     FNGO
+AKGO:   jsr     BGO
         cmp     #FNEOK
         bne     AKG9
         jsr     FNACK

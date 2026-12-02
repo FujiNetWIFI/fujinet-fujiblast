@@ -14,14 +14,19 @@
 BUMPMASK EQU    31              ; a BUMP at most every 32 frames
 
         ORG     $1000
-PENTRY: jsr     SOUND
+PENTRY: lda     MENT
+        cmp     #ENWALK
+        bne     PEN0
+        jmp     PWALK
+PEN0:   jsr     SOUND
         jsr     INPUT
         lda     INCUR           ; the RESET switch: start over (the socket is
         and     #IN_RESET       ;   closed at boot; the name gets the seat back)
         beq     PE_A
         lda     INPREV
         and     #IN_RESET
-        beq     RESTART
+        bne     PE_A
+        jmp     RESTART
 PE_A:   jsr     DIRECT
         lda     LFLAGS
         and     #(~LF_PLAY)&$FF
@@ -52,7 +57,12 @@ PLAYING:
         lda     ALIVE
         and     SBITS,x
         beq     PEND            ; dead: a spectator
-        jsr     WALKER
+        lda     MRET            ; the arena: the walker, FIRE and INPREV are the
+        cmp     #(BKARENA<<4)|ENFRAME ; next vblank's hop (PWALK)
+        bne     PLW
+        jsr     ROSTER
+        jmp     PEXIT
+PLW:    jsr     WALKER
         IF      PAL
         lda     MFRAME          ; the server's jiffies are 60 a second: one
         and     #3              ;   extra step in 5 frames makes 50 Hz keep up
@@ -65,7 +75,45 @@ PL_P:
         ENDIF
         jsr     FIRE
 PEND:   jsr     ROSTER
-        lda     PHASE           ; INPREV bit 7: the last frame was in play
+        jsr     PPREV
+PEXIT:  lda     #ENWORK         ; on to the link
+        sta     MENT
+        lda     #BKNET
+        jmp     MGOTO
+
+; PWALK -- the arena's vblank hop, while I am in play: the walker (one jiffy,
+; two on PAL every fifth frame), FIRE, then INPREV; on to the compose bank.
+; The overscan's hop left them to here: the overscan has no room for them and
+; the link's WRITE both, and the jobs bank wants the new position anyway.
+PWALK:  lda     PHASE
+        cmp     #PH_PLAY
+        bne     PW9
+        ldx     MYSEAT
+        bmi     PW9
+        lda     SEATED
+        and     ALIVE
+        and     SBITS,x
+        beq     PW9
+        jsr     WALKER
+        IF      PAL
+        lda     MFRAME
+        and     #3
+        bne     PW_P
+        lda     MFRAME
+        and     #4
+        bne     PW_P
+        jsr     WALKER
+PW_P:
+        ENDIF
+        jsr     FIRE
+        jsr     PPREV
+PW9:    lda     #ENWORK
+        sta     MENT
+        lda     #BKCOMP
+        jmp     MGOTO
+
+; PPREV -- INPREV = this frame's input; bit 7: this frame was in play.
+PPREV:  lda     PHASE           ; INPREV bit 7: the last frame was in play
         cmp     #PH_PLAY
         bne     PE1
         lda     INPREV
@@ -77,10 +125,7 @@ PE0:    lda     INCUR
         jmp     PE2
 PE1:    lda     INCUR
 PE2:    sta     INPREV
-        lda     #ENWORK         ; on to the link
-        sta     MENT
-        lda     #BKNET
-        jmp     MGOTO
+        rts
 
 RESTART: lda    #ENCOLD
         sta     MENT
@@ -713,7 +758,8 @@ TILEAT: ldx     WR
         lda     (WPTR),y
         rts
 
-; BUMPED -- the tile at (WC, WR) was in the way: a bomb or dud is remembered.
+; BUMPED -- the tile at (WC, WR) was in the way: a dud, or a bomb when I have
+; the kick, is remembered (src/play.c: nothing else is worth an action).
 BUMPED: lda     WC
         cmp     #COLS
         bcs     BU9
@@ -721,10 +767,13 @@ BUMPED: lda     WC
         cmp     #ROWS
         bcs     BU9
         jsr     TILEAT
-        cmp     #T_BOMB
-        beq     BU1
         cmp     #T_DUD
+        beq     BU1
+        cmp     #T_BOMB
         bne     BU9
+        lda     MFLG
+        and     #1              ; the kick
+        beq     BU9
 BU1:    lda     WR              ; its tile index: r*13 + c
         asl     a
         asl     a
@@ -789,13 +838,13 @@ FR2:    sta     WC
         lda     #ROWS-1
 FR3:    sta     WR
         jsr     TILEAT
-        pha
+        sta     MTMP2           ; what is underfoot
         lda     MFLG
-        and     #2              ; the glove: throw the bomb underfoot
-        beq     FR4
-        pla
+        and     #2              ; the glove and a bomb underfoot: throw it
+        beq     FR4             ;   (src/play.c); anything else: drop one
+        lda     MTMP2
         cmp     #T_BOMB
-        bne     FR9
+        bne     FR4
         ldx     MYSEAT
         lda     BDIR,x
         and     #3
@@ -805,7 +854,7 @@ FR3:    sta     WR
         lda     #ACT_THROW
         sta     LACT
         rts
-FR4:    pla
+FR4:    lda     MTMP2
         cmp     #T_FLOOR
         bne     FR9
         lda     MOUT

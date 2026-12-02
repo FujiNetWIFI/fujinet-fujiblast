@@ -3,6 +3,7 @@
 ; CBC = count.  The cartridge has ONE blit slot and no queue: FNBGEN is bumped
 ; after the blit landed, so poll it before the next (emulation does the blit
 ; inside the store and hides a missing poll; hardware does not).
+; Out: carry clear = it landed; set = the poll gave up (it may be lost).
 FBLIT:  sta     FNRSEL+FH_BSL
         stx     FNRSEL+FH_BSH
         lda     CBD
@@ -21,4 +22,7 @@ FBL1:   lda     FNBGEN
         bne     FBL2
         dex
         bne     FBL1
-FBL2:   rts
+        sec
+        rts
+FBL2:   clc
+        rts

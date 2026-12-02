@@ -16,13 +16,34 @@
 
         ORG     $1000
 SENTRY: lda     MENT
+        cmp     #ENBLANK
+        beq     SE2
         cmp     #ENENTER
         bne     SFR
-        jsr     SETUP           ; a new screen: compose its rows
+; a new screen: its first frame is blank, its rows are composed while the
+; picture's time goes by (every frame stays 262 lines), and the link has a
+; turn there too (a WRITE too big for an overscan: the HELLO)
+        jsr     SVSYNC
+SE1:    bit     TIMINT
+        bpl     SE1
+        sta     WSYNC
+        lda     #VITIM          ; (VBLANK stays on)
+        sta     TIM64T
+        jsr     SETUP
+        lda     #(BKSCR<<4)|ENBLANK
+        sta     MRET
+        lda     #ENWORK
+        sta     MENT
+        lda     #BKNET
+        jmp     MGOTO
+SE2:    bit     TIMINT
+        bpl     SE2
+        sta     WSYNC
         lda     #OSTIM
         sta     TIM64T
+        jmp     SOS
 SFR:    jsr     SFRAME
-        lda     #(BKSCR<<4)|ENFRAME
+SOS:    lda     #(BKSCR<<4)|ENFRAME
         sta     MRET
         lda     #ENWORK
         sta     MENT
@@ -30,8 +51,14 @@ SFR:    jsr     SFRAME
         jmp     MGOTO
 
 ; ---------------------------------------------------------------- one frame
-SFRAME: bit     TIMINT
-        bpl     SFRAME
+SFRAME: jsr     SVSYNC
+        lda     #0
+        sta     CTRLPF
+        jsr     TXTPOS
+        jmp     DVBLP
+; SVSYNC -- the overscan's end, VSYNC, the vblank's timer.
+SVSYNC: bit     TIMINT
+        bpl     SVSYNC
         sta     WSYNC
         lda     #2
         sta     VSYNC
@@ -45,11 +72,7 @@ SFRAME: bit     TIMINT
         lda     #VBTIM
         sta     TIM64T
         inc     MFRAME
-        bne     SF1
-        inc     MFRAMEH
-SF1:    lda     #0
-        sta     CTRLPF
-        jsr     TXTPOS
+SF1:    rts
 DVBLP:  bit     TIMINT
         bpl     DVBLP
         sta     WSYNC
