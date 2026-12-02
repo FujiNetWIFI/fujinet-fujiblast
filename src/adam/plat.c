@@ -50,10 +50,10 @@ void plat_init(void)
     gfx_init();
 }
 
-/* Back to the FujiNet's CONFIG, as the Adam's reset switch would. */
+/* Back to the FujiNet's lobby. */
 void plat_quit(void)
 {
-    fuji_set_boot_config(1);
+    fuji_set_boot_mode(2);      /* the lobby (the pinned lib has no name for it) */
     __asm
         di
         xor     a

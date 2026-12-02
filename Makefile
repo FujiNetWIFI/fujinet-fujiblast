@@ -43,7 +43,7 @@ SRC_DIRS = src src/%PLATFORM% gen/%PLATFORM%
 EXTRA_INCLUDE = src src/platform-specific gen
 
 # fujinet-lib (appkeys): a release, fetched into _cache (works in defoogi)
-FUJINET_LIB = 5.1.0
+FUJINET_LIB = 5.1.1
 
 SERVER ?=
 PYTHON ?= python3
@@ -57,7 +57,7 @@ endif
 # ---- Atari 400/800 (48K), XL/XE -------------------------------------------
 # cc65, no DOS: picoboot loads FUJIBLST.COM, whose first chunk (src/atari/
 # start.s) switches BASIC off. Memory: src/atari/fujiblst.cfg.
-CFLAGS_EXTRA_ATARI += -Os -Cl -DPLAT_MUSIC
+CFLAGS_EXTRA_ATARI += -Os -Cl -DPLAT_MUSIC -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS
 LDFLAGS_EXTRA_ATARI += -C src/atari/fujiblst.cfg -m build/fujiblst-atari.map
 EXECUTABLE_EXTRA_DEPS_ATARI += src/atari/fujiblst.cfg gen/atari/music.s
 ifeq ($(PLATFORM),atari)
@@ -67,7 +67,7 @@ endif
 # ---- Apple II (128K //e, //c, IIgs), high-res -----------------------------
 # cc65, ProDOS: FUJIBLST.SYSTEM (tools/a2loader) loads FUJIBLST, which reads
 # its art from FUJIBLST.GFX into aux RAM. Memory: src/apple2/fujiblst.cfg.
-CFLAGS_EXTRA_APPLE2 += -Os -Cl -DPLAT_SEATS_WHEN_DRAWN -DPLAT_FAST_SEAT
+CFLAGS_EXTRA_APPLE2 += -Os -Cl -DPLAT_SEATS_WHEN_DRAWN -DPLAT_FAST_SEAT -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS
 LDFLAGS_EXTRA_APPLE2 += -C src/apple2/fujiblst.cfg -m build/fujiblst-apple2.map
 EXECUTABLE_EXTRA_DEPS_APPLE2 += src/apple2/fujiblst.cfg
 ifeq ($(PLATFORM),apple2)
@@ -107,7 +107,7 @@ build/a2loader.bin: tools/a2loader/loader.s tools/a2loader/loader.cfg
 # 8088; and FUJIBVGA.EXE, VGA's and MCGA's 320x200 256-colour mode 13h, its
 # DAC set through the BIOS (src/msdos/vga), for an 8 MHz 8086. The rest of
 # src/msdos is both's. The link to the server is FUJINET.SYS's serial port,
-# driven by interrupt (src/msdos/fbport.c); fujinet-lib (5.1.0's msdos
+# driven by interrupt (src/msdos/fbport.c); fujinet-lib (the msdos
 # release, small model) opens it and reads the appkeys. The lobby starts
 # the disk's AUTOEXEC.BAT, whose FBSEL.COM (tools/dos/fbsel.asm) types
 # FUJIBVGA on a VGA or MCGA and FUJIBLST on anything else.
@@ -128,7 +128,7 @@ ifeq ($(PLATFORM),msdos)
 endif
 # (-ad names the object in the .d without its directory: -adt names it)
 OPT ?= -os -oi -ol
-CFLAGS_EXTRA_MSDOS += -zq -ms $(OPT) -s -zp1 -adt=$@ -DQUIT_HINT='"ESC: LOBBY"' -DKEY_END_NAME='"ENTER"' \
+CFLAGS_EXTRA_MSDOS += -zq -ms $(OPT) -s -zp1 -adt=$@ -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS -DKEY_END_NAME='"ENTER"' \
                       -DPLAT_MAP_NEXT -DMOVE_EVERY=6 -DPLAT_MUSIC
 ifeq ($(STATS),1)               # plays by itself, writes A:\STATS.TXT (tools/dosrig/86box.sh)
   CFLAGS_EXTRA_MSDOS += -DSTATS
@@ -161,7 +161,8 @@ CFLAGS_EXTRA_COCO += -O1 -funsigned-char -fomit-frame-pointer -Wno-const \
                      --lwasm=$(COCO_TOOLS)/lwasm-sect
 ASFLAGS_EXTRA_COCO += --lwasm=$(COCO_TOOLS)/lwasm-sect
 LDFLAGS_EXTRA_COCO += --lwlink=$(COCO_TOOLS)/lwlink-fb.py --initial-s=8000
-CFLAGS_EXTRA_COCO += -DKEY_END_NAME='"ENTER"' -DQUIT_HINT='"BREAK: LOBBY"'
+CFLAGS_EXTRA_COCO += -DKEY_END_NAME='"ENTER"' -DQUIT_HINT='"BREAK: LOBBY"' -DQUIT_ROOMS \
+                     -DHINT_LEAVE='"BREAK: LEAVE    M: SOUND"'
 # the slow-CPU knobs (src/play.c, src/net.c): the tile scan in asm, a commit
 # copies only what changed, the seats are laid out only for a pass that draws,
 # our moves go out half as often
@@ -275,7 +276,7 @@ ifeq ($(PLATFORM),adam)
   LIBS += -Lbuild/fnlib-adam -lfujinet-adam
 endif
 # (zcc hands a define on through a shell: a string is quoted twice)
-CFLAGS_EXTRA_ADAM += -compiler=sdcc -SO3 -DPLAT_MUSIC -DQUIT_HINT='"\"ESC: LOBBY\""' -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' \
+CFLAGS_EXTRA_ADAM += -compiler=sdcc -SO3 -DPLAT_MUSIC -DQUIT_HINT='"\"ESC: LOBBY\""' -DQUIT_ROOMS -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' \
                      -DHINT_LR='"\"(L/R)\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN RETURN\""'
 LDFLAGS_EXTRA_ADAM += -compiler=sdcc -m -pragma-define:CRT_ENABLE_NMI=2 -pragma-define:CRT_INITIALIZE_BSS=1 \
                       -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_DEFAULT_SCREEN_MODE=-1 \
@@ -343,14 +344,14 @@ astrocade-rig:
 # ---- Tesla PMD 85 (models 1, 2, 2A, 3) in 8080 assembly -----------------------
 # The Astrocade's client transcribed to 8080, not mekkogx: src/pmd85/build.sh,
 # zcc +pmd85 (r2r/pmd85/fujiblst.ptp, .bin, and .rmm: the PMD 85 ROM module,
-# which can be used with FujiNet, by tools/pmd85/mkrmm.py), with fujinet-lib 5.1.0 for
+# which can be used with FujiNet, by tools/pmd85/mkrmm.py), with fujinet-lib for
 # the PMD 85 (fetched into _cache here) for the socket and the appkeys.
 # SERVER= as for the others. TEST_SCENE=n (TEST_ARG=, TEST_CMODE=): an offline
 # scene built in (src/pmd85/test.inc), r2r/pmd85/fujiblst-scene.ptp.
 # MIF_OCTAVES=, MIF_BASS=: the MIF 85 music's bass (docs/pmd85.md).
 pmd85:
 	@PLATFORM=pmd85 CACHE_DIR=_cache mekkogx/fnlib.py $(FUJINET_LIB) >/dev/null
-	$(if $(SERVER),DEFSRV=$(SERVER)) $(if $(TEST_SCENE),TEST_SCENE=$(TEST_SCENE) TEST_ARG=$(or $(TEST_ARG),0) TEST_CMODE=$(or $(TEST_CMODE),0)) bash src/pmd85/build.sh
+	FNLIB_VER=$(FUJINET_LIB) $(if $(SERVER),DEFSRV=$(SERVER)) $(if $(TEST_SCENE),TEST_SCENE=$(TEST_SCENE) TEST_ARG=$(or $(TEST_ARG),0) TEST_CMODE=$(or $(TEST_CMODE),0)) bash src/pmd85/build.sh
 
 # ---- Fairchild Channel F (the FujiNet cartridge) -------------------------------
 # F8 assembly (Macroassembler AS), not mekkogx: src/channelf/build.sh builds
