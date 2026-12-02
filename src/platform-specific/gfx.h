@@ -64,9 +64,9 @@ void __fastcall__ spr_arena_m(uint8_t n);
     (spr_ax = (x), spr_ay = (y), spr_af = (frame), spr_as = (seat), spr_arena_m(n))
 #elif defined(_CMOC_VERSION_)
 #ifdef COCO3
-#define SPR_X0 56               /* the arena's first pixel, line and the unit's shift */
+#define SPR_X0 28               /* the arena's first byte, line and the unit's shift */
 #define SPR_Y0 16
-#define SPR_XS 0
+#define SPR_XS 1
 #else
 #define SPR_X0 20
 #define SPR_Y0 12

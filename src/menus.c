@@ -35,6 +35,18 @@ uint8_t table_list(void)
 #ifndef TITLE_Y
 #define TITLE_Y(n) 96           /* the title's bombers walk along one line */
 #endif
+/* the title's clock for bomber n, and whether the title waits */
+#if defined(_CMOC_VERSION_) && !defined(COCO3)
+/* the CoCo 1/2's CPU is the sound too: the bombers, the keys and the stick
+ * wait for the jingle's end, then one bomber steps a jiffy, each every fourth */
+#define TITLE_T(t, n) (((t) >= (n) ? (t) - (n) : (t) + 672 - (n)) & 0xFFFC)
+uint8_t snd_jingle(void);
+extern uint8_t kb_off;
+#define TITLE_HOLD() (kb_off = snd_jingle())
+#else
+#define TITLE_T(t, n) (t)
+#define TITLE_HOLD() 0
+#endif
 
 #ifndef KEY_END_NAME
 #define KEY_END_NAME "RETURN"   /* (the PC's key says ENTER) */
@@ -48,8 +60,8 @@ uint8_t table_list(void)
 
 void title(void)
 {
-    uint8_t n, x;
-    uint16_t t = 0;
+    uint8_t n, x, f;
+    uint16_t t = 0, tn;
 #ifdef __AMIGA__
 redraw:
 #endif
@@ -70,11 +82,22 @@ redraw:
     gfx_show();
     snd_music(MUS_TITLE);
     for (;;) {
+        if (TITLE_HOLD()) {
+            frame_wait();
+            continue;
+        }
         tick();
-        ++t;
+        if (++t == 672)                 /* two laps of 168 places: 21 turns of the walk's four frames */
+            t = 0;
         for (n = 0; n < SEATS; ++n) {
-            x = (uint8_t)((t >> 1) + n * 40) % 168;
-            spr_at(n, x, TITLE_Y(n), FR_RIGHT0 + ((t >> 3) & 1 ? (n & 1) + 1 : 0), n, 0);
+            tn = TITLE_T(t, n);
+            x = (uint8_t)((tn >= 336 ? tn - 336 : tn) >> 1);
+            if (x >= 168 - n * 40)
+                x -= 168 - n * 40;
+            else
+                x += n * 40;
+            f = (uint8_t)(tn >> 3) + 2 * (n & 1);       /* stand, a step, stand, the other */
+            spr_at(n, x, TITLE_Y(n), FR_RIGHT0 + (f & 1 ? (f & 2) / 2 + 1 : 0), n, 0);
         }
 #ifdef __AMIGA__
         if (ev_key == KEY_SETUP) {

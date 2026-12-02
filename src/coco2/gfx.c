@@ -22,9 +22,8 @@
  * palette gives its four.
  *
  * The screen is drawn on as it shows: a tile is blitted, a bomber is
- * composited (src/coco/gfxa.asm) over the tiles under it. Where a bomber
- * was or is, the tiles are blitted again first (so nothing has to be
- * saved), and then every bomber over a tile that was drawn again.
+ * composited (src/coco2/gfxa.asm) over the tiles under it, and what it
+ * covers is kept and put back when it moves.
  */
 #ifndef COCO3
 #include <string.h>
@@ -60,10 +59,10 @@ static const uint8_t seat_roles[SEATS][3] = { { 3, 2, 1 }, { 2, 3, 1 }, { 1, 3, 
 
 static uint8_t swapped;                 /* blue and orange the other way round */
 static uint8_t cpat[4];                 /* a colour as a byte of pixels */
-/* role byte -> colours: seats 0-2, the 4th's even, odd, even. (In the high core's constants, which
- * are RAM: the low core's bss has no room.) */
-static const uint8_t seat_ro[6 * 256] = { 0 };
-#define SEAT(t) ((uint8_t *)seat_ro + ((uint16_t)(t) << 8))
+/* role byte -> colors: seats 0-2, the 4th's even, odd, even. SEAT(t) is a
+ * table's middle: gfxa.asm indexes it with B, which is signed. */
+static uint8_t seat_tab[6 * 256];
+#define SEAT(t) (seat_tab + ((uint16_t)(t) << 8) + 128)
 static uint16_t laddr[192];             /* a line's offset in the screen */
 static uint8_t nx[16];                  /* 4 dot-pairs of mask -> 8 dots */
 static uint8_t row_kind[SCR_ROWS], row_pal[SCR_ROWS];
@@ -80,6 +79,21 @@ void spr_save(void);
 void spr_restore(void);
 void spr_draw(void);
 void spr_draw_s(void);
+uint8_t *sm_old, *sm_new, *sm_br, *sm_bw, *sm_tab2;
+const uint8_t *sm_src;
+uint8_t sm_n, sm_fl, sm_d, sm_tx;
+void spr_step(void);
+void spr_slide(void);
+/* gfxa.asm's for the flush: which bombers changed (1; 3: a big one), each
+ * one's span, old place to new (xl 255: nowhere) */
+uint8_t fl_in[4], fl_xl[4], fl_xh[4], fl_yl[4], fl_yh[4], fl_n;
+uint8_t tf_at, tf_a, tf_b;
+uint8_t spr_scan(void);
+uint8_t spr_near(void);
+void spr_keep(void);
+uint8_t tile_find(void);
+uint8_t un_x, un_y, un_xe, un_ye;
+uint8_t spr_under(void);                /* a bomber in pixels un_x..un_xe-1, lines un_y..un_ye-1? */
 
 static uint8_t col(uint8_t c)           /* a colour as this machine shows it */
 {
@@ -103,7 +117,7 @@ static void build_tables(void)
                 }
                 out |= col(c) << (6 - 2 * j);
             }
-            SEAT(t)[rb] = out;
+            seat_tab[((uint16_t)t << 8) + (uint8_t)(rb + 128)] = out;
         }
     cpat[0] = 0;
     cpat[1] = col(1) == 1 ? 0x55 : 0xAA;
@@ -158,9 +172,9 @@ static void video_off(void)
  * What the game wants (w_*, set by gfx.h's spr_arena) and what is on the
  * screen (s_*): x in pixels, y in lines of the screen; info: seat and frame. */
 uint8_t w_on[4], w_x[4], w_y[4], w_fr[4], w_seat[4], w_big[4];
-static uint8_t s_on[4], s_x[4], s_y[4], s_fr[4], s_seat[4], s_big[4];
+uint8_t s_on[4], s_x[4], s_y[4], s_fr[4], s_seat[4], s_big[4];
 static uint8_t in_arena;
-static uint8_t tile_at[TILES];
+uint8_t tile_at[TILES];
 static uint8_t phase;
 static const uint8_t *tcur[N_TILES];    /* a tile's frame now */
 static const uint8_t *sprptr[N_SPR_FRAMES * 4];
@@ -419,9 +433,13 @@ static void draw_tile(uint8_t c, uint8_t r, uint8_t tile)
 
 /* The bombers' own: what each covers is kept (sv_ro, in the high core's
  * constants, which are RAM) and put back before it moves, so a move costs
- * a copy and a draw, not the tiles under it blitted again. */
-static const uint8_t sv_ro[4 * 48] = { 0 };
-#define SV(n) ((uint8_t *)sv_ro + ((uint16_t)(n) << 5) + ((uint16_t)(n) << 4))
+ * a copy and a draw, not the tiles under it blitted again. Two buffers a
+ * bomber: move_spr fills the other while it empties this one. */
+static const uint8_t sv_ro[8 * 48] = { 0 };
+static uint8_t sv_cur[4];
+static const uint16_t sv_at[8] = { 0, 48, 96, 144, 192, 240, 288, 336 };
+#define SVK(n, k) ((uint8_t *)sv_ro + sv_at[(n) << 1 | (k)])
+#define SV(n) SVK(n, sv_cur[n])
 
 static void restore_spr(uint8_t n)
 {
@@ -444,18 +462,18 @@ static void lift_all(void)
         if (s_on[n]) {
             restore_spr(n);
             s_on[n] = 0;
+            spr_lifted = 1;
         }
 }
 
 /* pixels x..x+w-1, lines y..y+h-1 under a bomber on the screen? */
 static uint8_t under(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
 {
-    uint8_t j;
-    for (j = 0; j < 4; ++j)
-        if (s_on[j] && (s_x[j] < x + w) && (x < s_x[j] + (s_big[j] ? 16 : 8)) &&
-            (s_y[j] < y + h) && (y < s_y[j] + (s_big[j] ? 32 : 16)))
-            return 1;
-    return 0;
+    un_x = x;
+    un_y = y;
+    un_xe = x + w;
+    un_ye = y + h;
+    return spr_under();
 }
 
 /* tile (c, r) is about to be drawn: bombers on it come off first */
@@ -515,7 +533,8 @@ void gfx_round(uint8_t round)
 /* the Atari's pixels and lines -> ours (2 columns, one row less) */
 void spr_at(uint8_t n, uint8_t x, uint8_t y, uint8_t frame, uint8_t seat, uint8_t big)
 {
-    if (x < 8 || y < 8 || y - 8 > (big ? 160 : 176)) {
+    uint8_t ym = big ? 160 : 176;       /* (not in the comparison: CMOC makes a ?:'s constants signed chars) */
+    if (x < 8 || y < 8 || y - 8 > ym) {
         w_on[n] = 0;
         return;
     }
@@ -581,65 +600,198 @@ static void draw_big(uint8_t n)
         }
 }
 
+static const uint8_t mul3[17] = { 0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48 };
+
+/* move_spr's: the screen pointers and color tables for the lines from y */
+static uint8_t mv_ob, mv_nb, mv_st;
+static void mv_at(uint8_t y)
+{
+    uint8_t *p = SCREEN + laddr[y];
+    sm_old = p + mv_ob;
+    sm_new = p + mv_nb;
+    if (mv_st == 3) {                   /* the stripes: a table a line */
+        sd_tab = SEAT((y & 1) ? 4 : 3);
+        sm_tab2 = SEAT((y & 1) ? 3 : 4);
+        sm_tx = (uint8_t)((uint16_t)sd_tab >> 8) ^ (uint8_t)((uint16_t)sm_tab2 >> 8);
+    } else {
+        sd_tab = sm_tab2 = SEAT(mv_st);
+        sm_tx = 0;
+    }
+}
+
+/* Bomber n to where it is wanted, a line at a time, so it is never off the
+ * screen. Within a byte of the old place (slide) its background comes from
+ * the old one's buffer. Only for one that touches no other. */
+static void move_spr(uint8_t n)
+{
+    uint8_t os = 0, oe = 0, ns = 0, ne = 0, y, e, end, fl, d, slide = 0;
+    uint8_t ob = s_x[n] >> 2, nb = w_x[n] >> 2;
+    const uint8_t *src = sprptr[w_fr[n] * 4 + (w_x[n] & 3)];
+    mv_ob = ob;
+    mv_nb = nb;
+    mv_st = w_seat[n];
+    if (s_on[n]) {
+        os = s_y[n];
+        oe = os + 16;
+    }
+    if (w_on[n]) {
+        ns = w_y[n];
+        ne = ns + 16;
+    }
+    if (s_on[n] && w_on[n]) {
+        sm_d = nb - ob;
+        slide = sm_d == 0 || sm_d == 1 || sm_d == 0xFF;
+    }
+    if (slide && (uint8_t)(ns - os + 15) < 31) {
+        /* the usual move: the lines only the old or the new has, then those both have */
+        uint8_t *o = SV(n), *v = SVK(n, sv_cur[n] ^ 1);
+        sm_src = src;
+        if (ns == os) {
+            sm_br = o;
+            sm_bw = v;
+            mv_at(os);
+            sm_n = 16;
+            spr_slide();
+        } else if (ns > os) {
+            d = ns - os;
+            sm_br = o;
+            mv_at(os);
+            sm_n = d;
+            sm_fl = 1;
+            spr_step();                 /* (leaves sm_br at the old's line d) */
+            sm_bw = v;
+            mv_at(ns);
+            sm_n = 16 - d;
+            spr_slide();                /* (leaves sm_bw and sm_src where it stopped) */
+            sm_bw = v + mul3[16 - d];
+            sm_src = src + 2 * mul3[16 - d];
+            mv_at(oe);
+            sm_n = d;
+            sm_fl = 2;
+            spr_step();
+        } else {
+            d = os - ns;
+            sm_bw = v;
+            mv_at(ns);
+            sm_n = d;
+            sm_fl = 2;
+            spr_step();                 /* (leaves sm_bw and sm_src at the new's line d) */
+            sm_br = o;
+            sm_bw = v + mul3[d];
+            sm_src = src + 2 * mul3[d];
+            mv_at(os);
+            sm_n = 16 - d;
+            spr_slide();
+            sm_br = o + mul3[16 - d];
+            mv_at(ne);
+            sm_n = d;
+            sm_fl = 1;
+            spr_step();
+        }
+        sv_cur[n] ^= 1;
+        return;
+    }
+    y = !s_on[n] ? ns : !w_on[n] || os < ns ? os : ns;
+    end = oe > ne ? oe : ne;
+    while (y < end) {
+        e = end;
+        if (os > y && os < e) e = os;
+        if (oe > y && oe < e) e = oe;
+        if (ns > y && ns < e) e = ns;
+        if (ne > y && ne < e) e = ne;
+        fl = 0;
+        if (y >= os && y < oe) fl = 1;
+        if (y >= ns && y < ne) fl |= 2;
+        if (fl) {
+            mv_at(y);
+            d = y - os;
+            sm_br = SV(n) + d + d + d;
+            d = y - ns;
+            sm_bw = SVK(n, sv_cur[n] ^ 1) + d + d + d;
+            sm_src = src + d + d + d + d + d + d;
+            sm_n = e - y;
+            sm_fl = fl;
+            if (fl == 3 && slide)
+                spr_slide();
+            else
+                spr_step();
+        }
+        y = e;
+    }
+    sv_cur[n] ^= 1;
+}
+
 /* bombers a and b (a's at its place on the screen or, a_new, where it is wanted) close enough to touch? */
 static uint8_t closer(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by)
 {
     return (ax > bx ? ax - bx : bx - ax) < 16 && (ay > by ? ay - by : by - ay) < 32;
 }
 
+/* n, where it is or is wanted, touches j, where it is or is wanted? */
+static uint8_t touch(uint8_t n, uint8_t j)
+{
+    return (s_on[n] && ((s_on[j] && closer(s_x[n], s_y[n], s_x[j], s_y[j])) ||
+                        (w_on[j] && closer(s_x[n], s_y[n], w_x[j], w_y[j])))) ||
+           (w_on[n] && ((s_on[j] && closer(w_x[n], w_y[n], s_x[j], s_y[j])) ||
+                        (w_on[j] && closer(w_x[n], w_y[n], w_x[j], w_y[j]))));
+}
+
 /* a new animation phase (every 16 jiffies): the bombs and duds again */
 static void animate(void)
 {
     uint8_t p = (uint8_t)(frame_count >> 4) & 3, c, r, t;
-    const uint8_t *m = tile_at;
     if (p == phase)
         return;
     set_phase(p);
-    for (r = 0; r < ARENA_H; ++r)
-        for (c = 0; c < ARENA_W; ++c) {
-            t = *m++;
-            if (t == T_BOMB || t == T_DUD) {
-                pre_tile(c, r);
-                draw_tile(c, r, t);
-            }
-        }
+    tf_at = 0;
+    tf_a = T_BOMB;
+    tf_b = T_DUD;
+    while ((t = tile_find()) != 255) {
+        c = t;
+        for (r = 0; c >= ARENA_W; ++r)
+            c -= ARENA_W;
+        pre_tile(c, r);
+        draw_tile(c, r, tile_at[t]);
+    }
 }
 
 uint16_t renders;               /* passes that drew (the benchmark's count) */
 
+/* the pairs of bombers, as spr_near's bits have them */
+static const uint8_t pair_n[6] = { 0, 0, 0, 1, 1, 2 }, pair_j[6] = { 1, 2, 3, 2, 3, 3 };
+
 void spr_flush(void)
 {
-    uint8_t n, j, ch = 0, again;
-    uint8_t in[4];
+    uint8_t n, j, k, m, bit, again;
     ++renders;
     if (in_arena)
         animate();
-    for (n = 0; n < 4; ++n) {
-        in[n] = w_on[n] != s_on[n] || (w_on[n] && (w_x[n] != s_x[n] || w_y[n] != s_y[n] || w_fr[n] != s_fr[n] ||
-                                                  w_seat[n] != s_seat[n] || w_big[n] != s_big[n]));
-        ch |= in[n];
-    }
-    if (!ch)
+    spr_lifted = 0;
+    if (!spr_scan())
         return;
-    do {                                /* those that touch a changed one change with it */
-        again = 0;
-        for (n = 0; n < 4; ++n)
-            if (in[n])
-                for (j = 0; j < 4; ++j)
-                    if (!in[j] && s_on[j] &&
-                        ((s_on[n] && closer(s_x[n], s_y[n], s_x[j], s_y[j])) ||
-                         (w_on[n] && closer(w_x[n], w_y[n], s_x[j], s_y[j])))) {
-                        in[j] = 1;
-                        again = 1;
-                    }
-    } while (again);
-    for (n = 4; n--; )                  /* off, last drawn first */
-        if (in[n] && s_on[n])
-            restore_spr(n);
+    m = spr_near();
+    if (m) {                            /* those that touch a changed one are redrawn with it */
+        do {
+            again = 0;
+            for (k = 0, bit = 1; k < 6; ++k, bit <<= 1) {
+                n = pair_n[k];
+                j = pair_j[k];
+                if ((m & bit) && (fl_in[n] || fl_in[j]) && (fl_in[n] < 2 || fl_in[j] < 2) && touch(n, j)) {
+                    fl_in[n] = fl_in[j] = 3;
+                    again = 1;
+                }
+            }
+        } while (again);
+        for (n = 4; n--; )              /* off, last drawn first */
+            if (fl_in[n] > 1 && s_on[n])
+                restore_spr(n);
+    }
     for (n = 0; n < 4; ++n) {
-        if (!in[n])
+        if (!fl_in[n])
             continue;
-        if (w_on[n]) {
+        if (fl_in[n] == 1) {
+            move_spr(n);
+        } else if (w_on[n]) {
             if (w_big[n]) {
                 draw_big(n);
             } else {
@@ -649,12 +801,8 @@ void spr_flush(void)
                 draw_spr(n);
             }
         }
-        s_on[n] = w_on[n];
-        s_x[n] = w_x[n];
-        s_y[n] = w_y[n];
-        s_fr[n] = w_fr[n];
-        s_seat[n] = w_seat[n];
-        s_big[n] = w_big[n];
+        fl_n = n;
+        spr_keep();
     }
 }
 

@@ -1,49 +1,45 @@
 *
-* sound3a.asm -- the CoCo 3's sound: the GIME timer's IRQ, once a half wave
+* sound3a.asm -- the CoCo 3's sound: the GIME timer's FIRQ, once a half wave
 * of the tone (src/coco3/sound3.c sets the timer to the half wave's length),
-* flips the 6-bit DAC between the volume and 0. Its IRQ comes by the same
-* vector as the field sync's (the game's irq_isr, plat.c): the vector's
-* target is one of these three entries, which take the timer's and pass the
-* rest on.
+* flips the 6-bit DAC between the volume and 0. The FIRQ's RAM vector
+* ($010F) jumps to one of these three entries; a FIRQ stacks only CC and PC,
+* so each keeps A.
 *
-*   irq3    a tone: _ph toggles $00/$FF, the DAC is _lev & _ph
-*   irq3h   a tone too low for the 12-bit timer: every second IRQ
-*   irq3n   noise: an LFSR a step, the DAC _lev or 0 by its low bit
+*   firq3   a tone: _ph toggles $00/$FF, the DAC is _lev & _ph
+*   firq3h  a tone too low for the 12-bit timer: every second FIRQ
+*   firq3n  noise: an LFSR a step, the DAC _lev or 0 by its low bit
+*   snd_vec the vector to _sv_f
 *
         section code
 
-        import  _ph,_hf,_lev,_lf
-        import  _irq_isr
-        export  _irq3,_irq3h,_irq3n
+        import  _ph,_hf,_lev,_lf,_sv_f
+        export  _firq3,_firq3h,_firq3n,_snd_vec
 
-_irq3
-        lda     $FF92           ; the GIME's IRQ sources, acknowledged
-        bita    #$20            ; the timer?
-        beq     @other
+_firq3
+        pshs    a
+        lda     $FF93           ; the GIME's FIRQ sources, acknowledged
         com     _ph
         lda     _lev
         anda    _ph
         sta     $FF20
+        puls    a
         rti
-@other  jmp     _irq_isr        ; no: the field sync's (the keyboard)
 
-_irq3h
-        lda     $FF92
-        bita    #$20
-        beq     @other
+_firq3h
+        pshs    a
+        lda     $FF93
         com     _hf
         bmi     @skip           ; (every second one)
         com     _ph
         lda     _lev
         anda    _ph
         sta     $FF20
-@skip   rti
-@other  jmp     _irq_isr
+@skip   puls    a
+        rti
 
-_irq3n
-        lda     $FF92
-        bita    #$20
-        beq     @other
+_firq3n
+        pshs    a
+        lda     $FF93
         lda     _lf             ; the LFSR a step
         lsra
         bcc     @nf
@@ -53,7 +49,16 @@ _irq3n
         beq     @o
         lda     _lev
 @o      sta     $FF20
+        puls    a
         rti
-@other  jmp     _irq_isr
+
+_snd_vec
+        pshs    cc
+        orcc    #$50
+        lda     #$7E            ; JMP
+        sta     $010F
+        ldx     _sv_f
+        stx     $0110
+        puls    cc,pc
 
         endsect
