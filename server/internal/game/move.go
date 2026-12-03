@@ -7,7 +7,8 @@ import "fujiblast/internal/proto"
 //
 // A player is a tile-sized box at x, y (units). At least one of x, y is
 // always a multiple of Unit: you walk along a lane. Turning into a cross
-// lane from up to Lane units off it slides you onto it.
+// lane from up to Lane units off it slides you onto it. A bomb stops you,
+// even one you are part way into; one under your centre you may walk off.
 
 const unit = proto.Unit
 
@@ -96,8 +97,14 @@ func (w *Walker) unitStep(m *[proto.Tiles]byte, d int) (bool, int) {
 		}
 		return false, -1
 	}
-	if *along%unit == 0 {
-		c, r := tile(*along/unit+da, *across/unit)
+	// The tile ahead: from its edge, or part way into it unless it is under
+	// our centre (a bomb that came while we stood on it).
+	if off := *along % unit; off == 0 || (da > 0) == (off < unit/2) {
+		a := *along/unit + da
+		if off != 0 && da < 0 {
+			a++ // part way: the tile we are in on that side
+		}
+		c, r := tile(a, *across/unit)
 		if !Walkable(m, c, r) {
 			if inArena(c, r) {
 				if t := m[r*proto.ArenaW+c]; t == proto.TBomb || t == proto.TDud {

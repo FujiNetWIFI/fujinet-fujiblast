@@ -35,9 +35,11 @@
 PRODUCT = fujiblst
 PLATFORMS = atari apple2 msdos adam msxrom atari7800 atari5200 nes sms coco h89-cpm h89-hdos
 
-# the TMS9918A code (src/tms9918) is the Adam's and the MSX's; src/h89 and
-# gen/h89 are both H89 systems'
-PLATFORM_COMBOS = adam+=tms9918 msxrom+=tms9918,msx h89-cpm+=h89 h89-hdos+=h89
+# the TMS9918A code (src/tms9918) is the Adam's and the MSX's (and exwalk.asm,
+# their Z80 other-players walker); src/h89 and gen/h89 are both H89 systems';
+# src/mos6502 (the 6502 other-players walker) is the cc65 builds'
+PLATFORM_COMBOS = adam+=tms9918 msxrom+=tms9918,msx h89-cpm+=h89 h89-hdos+=h89 \
+                  atari+=mos6502 atari5200+=mos6502 atari7800+=mos6502 apple2+=mos6502 nes+=mos6502
 
 SRC_DIRS = src src/%PLATFORM% gen/%PLATFORM%
 EXTRA_INCLUDE = src src/platform-specific gen
@@ -57,7 +59,7 @@ endif
 # ---- Atari 400/800 (48K), XL/XE -------------------------------------------
 # cc65, no DOS: picoboot loads FUJIBLST.COM, whose first chunk (src/atari/
 # start.s) switches BASIC off. Memory: src/atari/fujiblst.cfg.
-CFLAGS_EXTRA_ATARI += -Os -Cl -DPLAT_MUSIC -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS
+CFLAGS_EXTRA_ATARI += -Os -Cl -DPLAT_MUSIC -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS -DPLAT_EX_ASM
 LDFLAGS_EXTRA_ATARI += -C src/atari/fujiblst.cfg -m build/fujiblst-atari.map
 EXECUTABLE_EXTRA_DEPS_ATARI += src/atari/fujiblst.cfg gen/atari/music.s
 ifeq ($(PLATFORM),atari)
@@ -67,7 +69,8 @@ endif
 # ---- Apple II (128K //e, //c, IIgs), high-res -----------------------------
 # cc65, ProDOS: FUJIBLST.SYSTEM (tools/a2loader) loads FUJIBLST, which reads
 # its art from FUJIBLST.GFX into aux RAM. Memory: src/apple2/fujiblst.cfg.
-CFLAGS_EXTRA_APPLE2 += -Os -Cl -DPLAT_SEATS_WHEN_DRAWN -DPLAT_FAST_SEAT -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS
+CFLAGS_EXTRA_APPLE2 += -Os -Cl -DPLAT_SEATS_WHEN_DRAWN -DPLAT_FAST_SEAT -DQUIT_HINT='"ESC: LOBBY"' -DQUIT_ROOMS -DPLAT_EX_ASM
+ASFLAGS_EXTRA_APPLE2 += --asm-define EX_LOWBSS
 LDFLAGS_EXTRA_APPLE2 += -C src/apple2/fujiblst.cfg -m build/fujiblst-apple2.map
 EXECUTABLE_EXTRA_DEPS_APPLE2 += src/apple2/fujiblst.cfg
 ifeq ($(PLATFORM),apple2)
@@ -80,6 +83,8 @@ endif
 # language card, beside the blitter, has no room for input too.)
 A2OBJ = build/$(PRODUCT)/apple2/src
 $(A2OBJ)/screens.o $(A2OBJ)/test.o $(A2OBJ)/main.o $(A2OBJ)/apple2/nstrans.o: CFLAGS += --code-name LOWCODE --rodata-name LOWDATA
+# their variables below the HGR pages too (zeros in the file; main RAM is full)
+$(A2OBJ)/screens.o $(A2OBJ)/move.o: CFLAGS += --bss-name LOWDATA
 # input.c in the language card (the HGR blitter left it room): main RAM is full
 $(A2OBJ)/apple2/input.o: CFLAGS += --code-name LC
 # the menus and the appkeys: an overlay, under other names (src/apple2/overlay.c)
@@ -167,6 +172,9 @@ CFLAGS_EXTRA_COCO += -DKEY_END_NAME='"ENTER"' -DQUIT_HINT='"BREAK: LOBBY"' -DQUI
 # copies only what changed, the seats are laid out only for a pass that draws,
 # our moves go out half as often
 CFLAGS_EXTRA_COCO += -DPLAT_MAP_NEXT -DPLAT_COMMIT_SPAN -DPLAT_SEATS_WHEN_DRAWN -DMOVE_EVERY=6 -DPLAT_FAST_SEAT -DPOLL_EVERY=4
+# the other players walked on between states in asm (src/coco/exwalk.asm): CMOC's
+# C for it doesn't fit the CoCo 1/2's low core
+CFLAGS_EXTRA_COCO += -DPLAT_EX_ASM
 # (32 columns where the Atari has 40, a BIG row shows 16 of its 20: the longer texts are shortened;
 # the CoCo 3's are the Atari's)
 ifeq ($(PLATFORM),coco)
@@ -278,6 +286,9 @@ endif
 # (zcc hands a define on through a shell: a string is quoted twice)
 CFLAGS_EXTRA_ADAM += -compiler=sdcc -SO3 -DPLAT_MUSIC -DQUIT_HINT='"\"ESC: LOBBY\""' -DQUIT_ROOMS -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' \
                      -DHINT_LR='"\"(L/R)\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN RETURN\""'
+# the other players walked on in asm (src/tms9918/exwalk.asm): the C's cycles cost
+# redraws at the frame's edge
+CFLAGS_EXTRA_ADAM += -DPLAT_EX_ASM
 LDFLAGS_EXTRA_ADAM += -compiler=sdcc -m -pragma-define:CRT_ENABLE_NMI=2 -pragma-define:CRT_INITIALIZE_BSS=1 \
                       -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_DEFAULT_SCREEN_MODE=-1 \
                       -pragma-define:CLIB_EXIT_SCREEN_MODE=-1 -pragma-redirect:fputc_cons=l_ret
@@ -406,7 +417,8 @@ ifeq ($(PLATFORM),msxrom)
   LIBS += -Lbuild/fnlib-msx -lfujinet-msx
 endif
 CFLAGS_EXTRA_MSXROM += -compiler=sdcc -SO3 -DQUIT_HINT='"\"ESC: LOBBY\""' -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' \
-                       -DHINT_LR='"\"(L/R)\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN RETURN\""'
+                       -DHINT_LR='"\"(L/R)\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN RETURN\""' \
+                       -DPLAT_EX_ASM
 LDFLAGS_EXTRA_MSXROM += -compiler=sdcc -m -pragma-define:CRT_MSX_CUSTOM_HEADER=1 -Ca-I$(CURDIR)/src/msx/crt \
                         -pragma-define:CRT_ENABLE_STDIO=0 -pragma-redirect:fputc_cons=l_ret
 EXECUTABLE_EXTRA_DEPS_MSXROM += build/fnlib-msx/fujinet-msx.lib src/msx/crt/msx_rom_header.asm
@@ -592,7 +604,8 @@ endif
 CFLAGS_EXTRA_ATARI7800 += -Os -Cl -DPLAT_MUSIC -DPLAT_COMMIT_SPAN -DPLAT_FAST_SEAT -DPLAT_MAP_NEXT -DPLAT_NO_TEST -DPLAT_NAME_WHEEL -DKEY_END_NAME='"PAUSE"' -DQUIT_HINT='"SELECT: LOBBY"' \
                           -DTAGLINE='"BOMBS AND BLASTS FOR 2-4"' -DHINT_LR='"(L/R)"' \
                           -DNAME_HELP='"UP/DOWN: LETTER  FIRE: ADD  >: DONE"'
-CFLAGS_EXTRA_ATARI7800 += $(DBG)
+CFLAGS_EXTRA_ATARI7800 += $(DBG) -DPLAT_EX_ASM
+ASFLAGS_EXTRA_ATARI7800 += --asm-define EX_OVL1
 ifeq ($(NMILOG),1)
   ASFLAGS += -Wa -DNMILOG
 endif
@@ -640,7 +653,11 @@ endif
 CFLAGS_EXTRA_ATARI5200 += -Os -Cl -DPLAT_NO_TEST -DPLAT_NAME_WHEEL -DKEY_END_NAME='"START"' -DQUIT_HINT='"*: LOBBY"' \
                           -DTAGLINE='"BOMBS AND BLASTS FOR 2-4"' -DHINT_LR='"(L/R)"' \
                           -DNAME_HELP='"UP/DOWN: LETTER  FIRE: ADD  >: DONE"'
-CFLAGS_EXTRA_ATARI5200 += $(DBG)
+CFLAGS_EXTRA_ATARI5200 += $(DBG) -DPLAT_EX_ASM
+# main()'s code in ROM2 (after the menus' charset): ROM is full; its strings stay in
+# RODATA (mkrom.py reads ROM2 as code)
+A52OBJ = build/$(PRODUCT)/atari5200
+$(A52OBJ)/src/main.o: CFLAGS += --code-name ROM2
 LDFLAGS_EXTRA_ATARI5200 += -C src/atari5200/fujiblst-a52.cfg -m build/fujiblst-a52.map
 EXECUTABLE_EXTRA_DEPS_ATARI5200 += src/atari5200/fujiblst-a52.cfg build/fnlib-a52/fujinet-a52.lib gen/atari5200/gfxdata.s gen/atari5200/music.s
 # the round's music; a scene build has no room for it (ROM)
@@ -692,7 +709,8 @@ endif
 CFLAGS_EXTRA_NES += -Os -Cl -DPLAT_NO_TEST -DPLAT_NAME_WHEEL -DKEY_END_NAME='"START"' -DQUIT_HINT='"SELECT: QUIT"' \
                     -DTAGLINE='"BOMBS AND BLASTS FOR 2-4"' -DHINT_LR='"(L/R)"' \
                     -DNAME_HELP='"UP/DOWN: LETTER  A: ADD  >: DONE"'
-CFLAGS_EXTRA_NES += $(DBG)
+CFLAGS_EXTRA_NES += $(DBG) -DPLAT_EX_ASM
+ASFLAGS_EXTRA_NES += --asm-define EX_CODE0
 LDFLAGS_EXTRA_NES += -C src/nes/fujiblst-nes.cfg -m build/fujiblst-nes.map
 EXECUTABLE_EXTRA_DEPS_NES += src/nes/fujiblst-nes.cfg build/fnlib-nes/fujinet-nes.lib gen/nes/gfxdata.c gen/nes/music.s
 # the round's music (bank 0, with the art); a scene build has no room for it

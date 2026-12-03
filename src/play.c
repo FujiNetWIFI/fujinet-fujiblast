@@ -3,8 +3,9 @@
  *
  * We walk our own player (move.c) and tell the server where it is; the
  * server has the rest. Our bomb shows the moment we drop it (pend_tile)
- * until the server's state has it. Other players are drawn walking toward
- * where the server last said they were.
+ * until the server's state has it. Other players walk on between states
+ * the way they were going (move.c ex_news, ex_at), and are drawn walking
+ * toward that.
  */
 #include <string.h>
 #include "game.h"
@@ -148,6 +149,7 @@ void play_enter(void)
         disp_x[s] = PL(s, P_X);
         disp_y[s] = PL(s, P_Y);
     }
+    ex_reset();
     was_alive = st[OFF_ALIVE];
     last_phase = st[OFF_PHASE];
     if (my_seat != NONE) {
@@ -195,6 +197,7 @@ void play_state(void)
     }
     if (pend_tile != NONE && MAPT(pend_tile) != T_FLOOR)
         pend_tile = NONE;               /* the server has it (or it's taken) */
+    ex_news();                          /* the others: where to walk them on from */
 
     for (m = 0; m < MOVERS; ++m)
         if (mov_on[m]) {
@@ -326,11 +329,15 @@ static uint8_t walk_f;                  /* this jiffy's walking frame, 0-2 */
 #ifndef TOWARD_STEP
 #define TOWARD_STEP 3           /* units a jiffy another player is drawn moving */
 #endif
+#ifndef TOWARD_SNAP
+#define TOWARD_SNAP (3 * UNIT)  /* further off than this, it is put there (a
+                                 * walked-on player's corrections glide) */
+#endif
 static uint8_t tw_at, tw_to;            /* toward(): from tw_at a step to tw_to */
 static uint8_t toward(void)
 {
     uint8_t at = tw_at, to = tw_to, d = at > to ? at - to : to - at;
-    if (d > UNIT)
+    if (d > TOWARD_SNAP)
         return to;
     if (d > TOWARD_STEP)
         d = TOWARD_STEP;
@@ -428,12 +435,13 @@ void play_frame(void)
             spr_arena(s, mv_x, mv_y, FRAME_OF(mv_dir, moved), s);
         } else {
             pl = &PL(s, 0);
+            ex_at(s);                   /* (move.c: walked on) */
             tw_at = disp_x[s];
-            tw_to = pl[P_X];
+            tw_to = ex_tx;
             t = toward();
             disp_x[s] = t;
             tw_at = disp_y[s];
-            tw_to = pl[P_Y];
+            tw_to = ex_ty;
             t = toward();
             disp_y[s] = t;
             d = pl[P_DIR];

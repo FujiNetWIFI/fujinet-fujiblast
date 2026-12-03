@@ -63,6 +63,15 @@ extern uint8_t mv_x, mv_y, mv_dir, mv_acc, mv_bump, pend_tile;
 void mv_reset(uint8_t x, uint8_t y, uint8_t dir);
 uint8_t mv_step(uint8_t d, uint8_t lv);
 uint8_t centre_tile(uint8_t x, uint8_t y);
+extern uint8_t ex_tx, ex_ty;        /* another player, walked on: ex_at's */
+void ex_reset(void);                /* a new arena: all news */
+void ex_news(void);                 /* a state came */
+#ifdef __SDCC
+#define EX_FASTCALL __z88dk_fastcall    /* (the seat in L: no frame) */
+#else
+#define EX_FASTCALL
+#endif
+void ex_at(uint8_t s) EX_FASTCALL;  /* where to draw seat s heading for */
 
 /* play.c: the arena */
 void play_enter(void);

@@ -16,6 +16,9 @@
 #include "game.h"
 
 uint8_t st[STATE_SIZE];
+uint16_t frame_count;
+const uint8_t seat_off[SEATS] = { 0, PLAYER_SIZE, 2 * PLAYER_SIZE, 3 * PLAYER_SIZE };
+const uint8_t seat_bit[SEATS] = { 1, 2, 4, 8 };
 #include "move.c"
 
 #define KB_UP 1

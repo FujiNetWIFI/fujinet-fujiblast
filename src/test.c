@@ -150,6 +150,8 @@ static void walkers(uint8_t snd)
             pl[P_Y] = wk_y[k] + (k == 1 ? p : 0);
             pl[P_DIR] = (wk_d[k] ^ (back << 1)) | P_DIR_MOVING;
         }
+        if (!(t % 3))
+            ex_news();                  /* as if a state came: the server's fastest */
         if (++t == 60) {
             t = 0;
             on ^= 1;

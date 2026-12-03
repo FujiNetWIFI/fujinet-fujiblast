@@ -28,7 +28,7 @@ All are played with a joystick (the Intellivision's hand controller, the Arcadia
 
 ## How to play
 
-- Drop bombs and blast blocks.
+- Drop bombs and blast blocks. A bomb is in your way: you can walk off one you are standing on, not onto one.
 - Pick up powerups:
   - Fire: a longer blast.
   - Bomb Up: one more bomb at a time.
@@ -53,7 +53,8 @@ All the art and music are original. `gfx/*.png` is the master sheet that every p
 | `src/msdos/` | The MS-DOS implementation: Open Watcom, FUJINET.SYS's serial port driven by interrupt, the PC speaker; the screen in `cga/` (CGA's 320x200 4-colour mode, FUJIBLST.EXE) or `vga/` (mode 13h, 256 colours, FUJIBVGA.EXE). |
 | `src/intv/` | The Intellivision client: the C client again in IntyBASIC, its hot loops in CP1610 assembly; the cartridge's mailbox. |
 | `src/adam/` | The Coleco Adam implementation: z88dk and zsdcc, Graphics II as a character map, two sprites a bomber, the SN76489, the FujiNet's DCB driven by hand. |
-| `src/tms9918/` | What the Adam and the MSX share: the screen (`gfx.c`, Graphics II as a character map, sprites), the VDP header and the tunes. |
+| `src/tms9918/` | What the Adam and the MSX share: the screen (`gfx.c`, Graphics II as a character map, sprites), the VDP header, the tunes, and the other bombers walked on between states (`exwalk.asm`, `src/move.c`'s in Z80). |
+| `src/mos6502/` | What the cc65 builds share (Atari, 5200, 7800, Apple II, NES): the other bombers walked on between states (`exwalk.s`, `src/move.c`'s in 6502). |
 | `src/msx/` | The MSX implementation: the Adam's game on the BIOS's interrupt for a clock, the AY-3-8910, the FujiNet cartridge's registers driven by hand (FujiBus packets). |
 | `src/o2/` | The Odyssey 2 client: the C client again in 8048 assembly, the 8244's grid as the arena's walls, the font's man as the bombers; the cartridge's mailbox. |
 | `src/arcadia/` | The Emerson Arcadia 2001 client: the C client again in 2650 assembly, a character a tile, the four sprites as the bombers; the cartridge's mailbox. |

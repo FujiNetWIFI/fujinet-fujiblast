@@ -140,6 +140,38 @@ func TestWalker(t *testing.T) {
 	if w.X != 32 || bump != tl(3, 0) {
 		t.Fatalf("bomb: x %d bump %d", w.X, bump)
 	}
+	// A bomb that comes in the tile you are part way into stops you there;
+	// one under your centre you may walk off either way.
+	m[tl(3, 0)] = proto.TFloor
+	for _, c := range []struct {
+		name         string
+		x, y, d, n   int
+		bomb         int
+		wantX, wantY int
+		wantBump     int
+	}{
+		{"edge right", 17, 0, proto.DirRight, 8, tl(2, 0), 17, 0, tl(2, 0)},
+		{"edge left", 30, 0, proto.DirLeft, 8, tl(1, 0), 30, 0, tl(1, 0)},
+		{"edge down", 0, 17, proto.DirDown, 8, tl(0, 2), 0, 17, tl(0, 2)},
+		{"edge up", 0, 30, proto.DirUp, 8, tl(0, 1), 0, 30, tl(0, 1)},
+		{"centre on, right", 24, 0, proto.DirRight, 24, tl(2, 0), 48, 0, -1},
+		{"centre on, left", 24, 0, proto.DirLeft, 8, tl(2, 0), 16, 0, -1},
+		{"centre on, down", 0, 24, proto.DirDown, 24, tl(0, 2), 0, 48, -1},
+		{"centre on, up", 0, 24, proto.DirUp, 8, tl(0, 2), 0, 16, -1},
+	} {
+		m[c.bomb] = proto.TBomb
+		w = Walker{X: c.x, Y: c.y}
+		bump = -1
+		for i := 0; i < c.n; i++ {
+			if _, b := w.Step(&m, c.d, 0); b >= 0 {
+				bump = b
+			}
+		}
+		m[c.bomb] = proto.TFloor
+		if w.X != c.wantX || w.Y != c.wantY || bump != c.wantBump {
+			t.Errorf("%s: at %d,%d bump %d, want %d,%d bump %d", c.name, w.X, w.Y, bump, c.wantX, c.wantY, c.wantBump)
+		}
+	}
 	// Speed level 4 is twice as fast.
 	w = Walker{}
 	for i := 0; i < 8; i++ {
