@@ -14,6 +14,9 @@
  * the FujiNet answers nothing to a read with nothing waiting. A read
  * returns a whole packet, whatever length was asked: the server keeps
  * under 192 bytes unacknowledged, so one 256-byte buffer takes it all.
+ * A READ that fails is asked again (as fujinet-lib does): when the bus
+ * drops the master's CLR, the FujiNet keeps the reply for the next
+ * RECEIVE, and a STATUS never shows it as bytes waiting.
  *
  * nst_frame takes the bytes up to a frame's end, undoes the COBS and
  * checks the Fletcher sum. The open and the close are fujinet-lib's (a
@@ -48,6 +51,7 @@
 #define CONN_WAIT 600           /* frames the OPEN may take to connect */
 #define DOWN_AFTER 60           /* statuses saying the socket is shut */
 #define WRITE_TRIES 10
+#define READ_TRIES 20
 #define FMAX 136                /* an encoded frame, at most */
 #define OMAX 64                 /* a frame we send, at most */
 
@@ -58,7 +62,7 @@ uint8_t nst_taken;
 
 static char dev[72];
 static volatile uint8_t *dcb;
-static uint8_t state, down, wtries, is_open, lost, garbled;
+static uint8_t state, down, wtries, rtries, is_open, lost, garbled;
 static uint8_t rbuf[256];
 static uint16_t rlen, rpos, polled;
 static uint8_t dlen, drem, dzero, dbad;     /* the frame being decoded */
@@ -76,7 +80,8 @@ static void start(uint8_t cmd, void *buf, uint16_t len)
     dcb[D_STATUS] = cmd;            /* (last: this sets it going) */
 }
 
-/* What's going finishes (bounded: an unanswered call ends in a timeout). */
+/* What's going finishes (bounded: an unanswered call ends in a timeout).
+ * What it brought is left for the next step: a READ's bytes are taken. */
 static void quiesce(void)
 {
     volatile uint16_t *fc = (volatile uint16_t *)&frame_count;
@@ -85,7 +90,6 @@ static void quiesce(void)
         return;
     while (dcb[D_STATUS] < 0x80 && (uint16_t)(*fc - t0) < 400)
         ;
-    state = T_IDLE;
 }
 
 static void start_write(void)
@@ -114,12 +118,17 @@ static void step(void)
             else if (down < 255)
                 ++down;
             if (s & DS_DATA) {
+                rtries = 0;
                 start(C_READ, rbuf, sizeof(rbuf));
                 state = T_READ;
                 return;
             }
             break;
         case T_READ:
+            if (s != S_OK && ++rtries < READ_TRIES) {
+                start(C_READ, rbuf, sizeof(rbuf));  /* the same again */
+                return;
+            }
             state = T_IDLE;
             if (s == S_OK) {
                 rlen = dcb[D_LEN] | (uint16_t)dcb[D_LEN + 1] << 8;
@@ -238,6 +247,7 @@ void nst_close(void)
     if (is_open) {
         is_open = 0;
         quiesce();
+        state = T_IDLE;
         qlen = tlen = 0;
         network_close(dev);
     }
