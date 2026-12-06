@@ -18,7 +18,7 @@
  * sound source too, so they bracket themselves with snd_gate().
  *
  * The CoCo 3 (COCO3) plays the same data from a timer interrupt instead
- * (src/coco3/sound3.c): more voices, a steady wave.
+ * (src/coco3/sound3.c): a steady wave.
  */
 #ifndef COCO3
 #include <string.h>
@@ -61,7 +61,8 @@ static void fill(uint8_t seen, uint8_t kind, uint16_t c, uint8_t hi, uint16_t bu
         std     @c
         ldd     :budget
         std     @bud
-        clr     @lvl
+        lda     #2              ; (bit 1: the serial line, marking)
+        sta     @lvl
         leay    _ntab,pcr
 @half
         lda     @lvl
@@ -93,7 +94,8 @@ static void fill(uint8_t seen, uint8_t kind, uint16_t c, uint8_t hi, uint16_t bu
         lda     _frame_count+1  ; played enough: out when the jiffy is over
         cmpa    @sn
         beq     @half
-        clr     $FF20
+        lda     #2
+        sta     $FF20
         ldu     @su
         ldy     @sy
         bra     @out
@@ -127,7 +129,7 @@ void snd_gate(uint8_t go)
     if (go && on && !muted) {
         PIA0CA &= ~0x08;                /* the mux on the DAC */
         PIA0CB &= ~0x08;
-        DAC = 0;
+        DAC = 2;
         PIA1CB |= 0x08;                 /* sound on */
     } else {
         PIA1CB &= ~0x08;

@@ -46,6 +46,10 @@ EXTRA_INCLUDE = src src/platform-specific gen
 
 # fujinet-lib (appkeys): a release, fetched into _cache (works in defoogi)
 FUJINET_LIB = 5.1.1
+# (the CoCo's proceed on FujiDOS and the fujiversal cart is newer than that)
+ifneq ($(filter coco coco3,$(PLATFORM)),)
+  FUJINET_LIB = https://github.com/FujiNetWIFI/fujinet-lib.git
+endif
 
 SERVER ?=
 PYTHON ?= python3

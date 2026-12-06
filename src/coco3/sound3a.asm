@@ -21,6 +21,7 @@ _firq3
         com     _ph
         lda     _lev
         anda    _ph
+        ora     #2              ; (bit 1: the serial line, marking)
         sta     $FF20
         puls    a
         rti
@@ -33,6 +34,7 @@ _firq3h
         com     _ph
         lda     _lev
         anda    _ph
+        ora     #2
         sta     $FF20
 @skip   puls    a
         rti
@@ -48,7 +50,8 @@ _firq3n
         anda    #1
         beq     @o
         lda     _lev
-@o      sta     $FF20
+@o      ora     #2
+        sta     $FF20
         puls    a
         rti
 

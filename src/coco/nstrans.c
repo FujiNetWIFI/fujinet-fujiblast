@@ -10,8 +10,10 @@
  * commands in order and keeps a reply until it is asked for, so a command
  * and the fetch of its reply go out together (dw_call). The status (bytes
  * waiting) is asked at most every POLL_EVERY jiffies, at once again while a
- * read left bytes behind. If an answer doesn't come, the FujiNet is asked
- * "ready?" (bus_ready) and the call is tried again next time.
+ * read left bytes behind. Where the FujiNet has a proceed line it is asked
+ * only when the line says so, or after POLL_QUIET jiffies without. If an
+ * answer doesn't come, the FujiNet is asked "ready?" (bus_ready) and the
+ * call is tried again next time.
  *
  * The bytes go into a ring; nst_frame takes them up to a frame's end, then
  * undoes the COBS and checks the Fletcher sum (as src/atari/nstream.s
@@ -36,6 +38,9 @@ void bus_ready(void);
 #ifndef POLL_EVERY
 #define POLL_EVERY 3
 #endif
+#define POLL_QUIET 30           /* with proceed: ask anyway after this long */
+#define PROCEED_MISSES 3        /* unannounced bytes in a row: proceed is given up */
+#define PROCEED_RATE 8          /* the line toggles every 2 * this ms while bytes wait */
 #define FMAX 136                /* an encoded frame, at most */
 #define OMAX 64                 /* a frame we send, at most */
 #define RMAX 128                /* bytes read at a time, at most */
@@ -50,6 +55,7 @@ uint8_t nst_ring[256], nst_rhead, nst_rtail;
 uint8_t nst_dlen, nst_drem, nst_dzero, nst_dbad;  /* the frame being decoded (nsta.asm) */
 static uint8_t obuf[OMAX], olen, oover; /* the frame being sent */
 static uint8_t is_open, lost, garbled, more;
+static uint8_t proceed, misses;
 static uint16_t polled;
 
 /* An N: command (its aux, big-endian as the CoCo is; a write's data after
@@ -126,6 +132,10 @@ uint8_t nst_open(const char *host, uint16_t port)
         return 0;
     }
     is_open = 1;
+    misses = 0;
+    proceed = network_has_proceed();
+    if (proceed)
+        dw_call(NETCMD_SET_INT_RATE, PROCEED_RATE << 8 | PROCEED_RATE, 0, DW_SEND_ERROR, sr, 1);
     polled = frame_count;
     nst_put(0);                 /* ends whatever came before: our first frame is clean */
     return 1;
@@ -162,16 +172,31 @@ void nst_put(uint8_t c)
 /* Fill the ring from the socket (a status, then a read if bytes wait). */
 static void poll(void)
 {
-    static uint8_t tmp[RMAX];
+    uint8_t *tmp = (uint8_t *)0x0600;  /* DECB's disk buffer (bank.c is done with it) */
     uint16_t bw;
-    uint8_t room, n, i;
-    if (!is_open || (!more && (uint16_t)(frame_count - polled) < POLL_EVERY))
+    uint8_t room, n, i, told = more;
+    uint16_t since = frame_count - polled;
+    if (!is_open)
         return;
+    if (!more) {
+        if (proceed) {
+            if (network_proceed())
+                told = 1;
+            else if (since < POLL_QUIET)
+                return;
+        } else if (since < POLL_EVERY) {
+            return;
+        }
+    }
     polled = frame_count;
     more = 0;
     bw = waiting();
     if (!bw)
         return;
+    if (told)
+        misses = 0;
+    else if (proceed && ++misses >= PROCEED_MISSES)
+        proceed = 0;
     room = 255 - (uint8_t)(nst_rhead - nst_rtail);
     if (room > RMAX)
         room = RMAX;

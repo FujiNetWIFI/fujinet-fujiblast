@@ -68,7 +68,7 @@ static void snd_irq(uint8_t go)
     } else {
         GIME_FIRQEN = 0;
         GIME_INIT0 = 0x4C;
-        DAC = 0;
+        DAC = 2;                        /* (bit 1: the serial line, marking) */
     }
 }
 
@@ -80,7 +80,7 @@ void snd_gate(uint8_t go)
     if (go && on && !muted) {
         PIA0CA &= ~0x08;                /* the mux on the DAC */
         PIA0CB &= ~0x08;
-        DAC = lev & ph;
+        DAC = (lev & ph) | 2;
         PIA1CB |= 0x08;                 /* sound on */
     } else {
         asm { orcc #$40 }
