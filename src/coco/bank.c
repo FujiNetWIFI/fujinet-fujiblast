@@ -34,14 +34,14 @@
 
 #ifdef COCO3
 #define MMU7 (*(volatile uint8_t *)0xFFA7)
+#endif
 /* DECB's disk buffers: nothing reads the disk once the game runs */
 #define sec ((uint8_t *)0x0600)
 #define fat ((uint8_t *)0x0700)
-#else
-static uint8_t sec[256];
-static uint8_t fat[68];
-#endif
 static uint8_t drive;
+#ifdef COCO3
+static uint8_t blk = 0x3F;      /* $E000's block: the bit-banger FujiDOS puts $3F back after every read */
+#endif
 
 #ifndef COCO3
 /* Copy [a, a + n) from ROM to the RAM under it, a byte at a time. */
@@ -78,6 +78,9 @@ static uint8_t read_sector(uint8_t trk, uint8_t s)
         jsr     [$C004]
         puls    u,y
     }
+#ifdef COCO3
+    MMU7 = blk;
+#endif
     return DCSTA;
 }
 
@@ -208,10 +211,10 @@ const char *bank_init(void)
 #ifdef COCO3
     if (load_try("FUJIBL3H"))
         return "CAN'T LOAD FUJIBL3H.BIN";
-    MMU7 = 6;                       /* the art: blocks 6 and 7, at $E000 */
+    MMU7 = blk = 6;                 /* the art: blocks 6 and 7, at $E000 */
     if (load_try("FUJIBL3A"))
         return "CAN'T LOAD FUJIBL3A.BIN";
-    MMU7 = 7;
+    MMU7 = blk = 7;
     if (load_try("FUJIBL3B"))
         return "CAN'T LOAD FUJIBL3B.BIN";
     MMU7 = 6;
