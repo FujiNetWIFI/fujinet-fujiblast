@@ -253,14 +253,15 @@ DSTART:
         ENDIF
         ORG     P1BLK
 ; player 1's shapes, padded (fbdefs.inc): stand, then walk; the zeros after
-; the walk run on to P1Z's reach
+; the walk run on to P1Z's reach. The others face front: the master figure
+; (gfx/sprites.png) in 6 rows: head, visor slit, neck, arms, legs, feet
         DB      0,0,0,0,0,0
-        DB      $3C,$7E,$5A,$7E,$24,$66
+        DB      $3C,$E7,$3C,$BD,$24,$66
         REPT    71
         DB      0
         ENDM
         DB      0,0,0,0,0,0
-        DB      $3C,$7E,$5A,$7E,$28,$6C
+        DB      $3C,$E7,$3C,$BD,$24,$62
         REPT    77
         DB      0
         ENDM
@@ -269,11 +270,13 @@ DSTART:
         ENDIF
 
         ORG     SHAPES
-; player 0: 6 shapes of 6 rows, 8 bytes apart: down, up, side; stand then walk
-        DB      $3C,$7E,$5A,$7E,$24,$66,0,0
-        DB      $3C,$7E,$5A,$7E,$28,$6C,0,0
-        DB      $3C,$7E,$7E,$7E,$24,$66,0,0
-        DB      $3C,$7E,$7E,$7E,$28,$6C,0,0
-        DB      $3C,$7E,$7A,$7E,$24,$66,0,0
-        DB      $3C,$7E,$7A,$7E,$18,$38,0,0
+; player 0: 6 shapes of 6 rows, 8 bytes apart: down, up, side; stand then
+; walk. The visor is a slit (one colour a player); up has none; side faces
+; right with the visor in front and the arm behind (left = REFP0)
+        DB      $3C,$E7,$3C,$BD,$24,$66,0,0
+        DB      $3C,$E7,$3C,$BD,$24,$62,0,0
+        DB      $3C,$FF,$3C,$BD,$24,$66,0,0
+        DB      $3C,$FF,$3C,$BD,$24,$62,0,0
+        DB      $3C,$F3,$3C,$7C,$24,$26,0,0
+        DB      $3C,$F3,$3C,$7C,$42,$C3,0,0
         END
