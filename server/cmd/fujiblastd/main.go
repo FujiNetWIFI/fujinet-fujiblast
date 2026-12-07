@@ -89,7 +89,7 @@ func main() {
 			cfg.Clients = append(cfg.Clients, lobby.Client{Platform: "coleco", URL: u})
 		}
 		if u := os.Getenv("FUJIBLAST_CLIENT_ATARI2600"); u != "" {
-			cfg.Clients = append(cfg.Clients, lobby.Client{Platform: "a2600", URL: u})
+			cfg.Clients = append(cfg.Clients, lobby.Client{Platform: "atari2600", URL: u})
 		}
 		if u := os.Getenv("FUJIBLAST_CLIENT_ATARI7800"); u != "" {
 			cfg.Clients = append(cfg.Clients, lobby.Client{Platform: "atari7800", URL: u})
