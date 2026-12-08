@@ -116,9 +116,21 @@ DVBLP:  bit     TIMINT
         sta     NUSIZ1
         lda     #C_WALL         ; the top wall band: player 0's two positioning
         sta     COLUBK          ;   lines, floor colour from the HMOVE on
-        lda     P0X
-        ldx     #0
-        jsr     POSOBJ
+        lda     P0X             ; placed as SEAM1 places player 1, store for
+        sta     WSYNC           ;   store (POSOBJ's indexed stores land it 6
+        sec                     ;   clocks right of player 1: jobs.asm XPIX)
+P0POS:  sbc     #15
+        bcs     P0POS
+        IF (P0POS>>8) <> ((P0POS+3)>>8)
+        ERROR   "P0POS loop crosses a page"
+        ENDIF
+        eor     #7
+        asl     a
+        asl     a
+        asl     a
+        asl     a
+        sta     HMP0
+        sta     RESP0
         sta     WSYNC
         sta     HMOVE           ; 3
         lda     #C_FLOOR        ; 5

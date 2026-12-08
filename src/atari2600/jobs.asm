@@ -218,14 +218,17 @@ EMEND:  lda     #$FF
         sta     JOBI            ; (TEOP[2]: last)
         rts
 
-; XPIX -- world x (A) -> colour clock: x*3/4 + 2.
+; XPIX -- world x (A) -> the value the positioning loops take: x*3/4 + 5. A
+; tile is 12 clocks and a bomber 8, so x*3/4 + 2 is centred; the loops
+; (arena.asm P0POS, SEAM1) land a player 3 clocks left of their value
+; (measured on Stella and MAME: a bomber's left edge by column).
 XPIX:   sta     MTMP
         lsr     a
         lsr     a
         eor     #$FF
         sec
         adc     MTMP            ; x - x/4 (carry stays set: x >= x/4)
-        adc     #1              ; + 2
+        adc     #4              ; + 5
         rts
 
 DSTART:
