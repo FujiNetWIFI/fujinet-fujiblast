@@ -102,6 +102,8 @@ DFRAME: lda     DFILL
         cmp     #'C'
         bne     DFR1
         jsr     COMMIT
+        jsr     ANSWER
+        jmp     DFR9
 DFR1:   cmp     #'E'
         bne     DFR9
         lda     LFLAGS
@@ -206,7 +208,12 @@ PP5A:   lda     #0
 PP6:    cpx     #DS_T_REC
         bne     PP7
         jmp     TREC            ; ...and the record itself
-PP7:    rts                     ; C, E bodies: ignored here
+PP7:    cpx     #DS_C_SEQ
+        bne     PP8
+        sta     DOFF            ; a commit's seq
+        lda     #DS_SKIP
+        sta     DST
+PP8:    rts                     ; E bodies: ignored here
 
 ; TREC -- a byte of a table record (id[8], name[12], seated, max, phase,
 ; rounds), A = the byte, DLEN its index, DOFF the table's index. The picked
@@ -261,7 +268,12 @@ GOTTYPE:
 GT1:    cmp     #'T'
         bne     GT2
         ldx     #DS_T_IDX
-GT2:    stx     DST
+GT2:    cmp     #'C'
+        bne     GT3
+        ldx     #0              ; a commit: the action it answers (0: none)
+        stx     DOFF
+        ldx     #DS_C_SEQ
+GT3:    stx     DST
         rts
 
 ; QDATA -- A = a patch byte for state offset DOFF.
@@ -692,6 +704,21 @@ CM2:    dex
         ora     #LF_RESYNC      ;   went by unkept; ask for all of it again
         sta     LFLAGS
 CM3:    rts
+
+; ANSWER -- the commit answers my last action (its seq, LASEQ): mark it
+; answered (LA2 bit 6) for the play bank, which takes back a refused drop's
+; bomb. Not when a newer action is queued: LA1/LA2 are that one's then.
+ANSWER: lda     DOFF
+        beq     ANS9
+        cmp     LASEQ
+        bne     ANS9
+        lda     LACT
+        bne     ANS9
+        lda     LA2
+        bpl     ANS9            ; nothing written since
+        ora     #$40
+        sta     LA2
+ANS9:   rts
 
         INCLUDE "blit.inc"
 

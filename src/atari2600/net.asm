@@ -343,13 +343,16 @@ WW5:    lda     LACT
         jsr     WADD
         lda     #9
         jsr     WSIZE
-WW6:    lda     LFLAGS          ; M: while in the game, every few frames
-        and     #LF_PLAY
+WW6:    lda     LFLAGS          ; M: while in the game, every few frames, and
+        and     #LF_PLAY        ;   with an action (the server checks a drop
+        beq     WW7             ;   against where the last M had me). Not with
+        lda     MFRAME          ;   anything else: C+M never fits an NTSC
+        and     #TXMOVE         ;   overscan, the gate strips C, and an M-only
+        beq     WW6A            ;   WRITE every frame starves the READs
+        lda     KT3
+        and     #WM_A
         beq     WW7
-        lda     MFRAME
-        and     #TXMOVE
-        bne     WW7
-        lda     MYSEAT
+WW6A:   lda     MYSEAT
         bmi     WW7
         lda     #WM_M
         jsr     WADD
@@ -487,6 +490,9 @@ PWS:    stx     LASEQ
         sta     RAW+4
         ldx     #5
         jsr     ENCODE
+        lda     LACT            ; what went, for its answer (netdec, play's
+        ora     #$80            ;   ANSWERED); LA1 stays its tile
+        sta     LA2
         lda     #0
         sta     LACT
 PW7:    lda     KT3

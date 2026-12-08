@@ -329,6 +329,8 @@ T_SPEED EQU     15
 T_KICK  EQU     16
 T_GLOVE EQU     17
 NTILES  EQU     18
+T_PEND  EQU     18              ; not the server's: my bomb, drawn at the press
+                                ;   until the server's answer says (play.asm)
 
 ; The bombers, in VIRTUAL entries: V = 7*row + k for a row's entries (k 0-5)
 ; and 7*row + 6 for the 3-line seam under it, so both players go on through a

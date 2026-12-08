@@ -105,6 +105,7 @@ PWALK:  lda     PHASE
         jsr     WALKER
 PW_P:
         ENDIF
+        jsr     ANSWERED
         jsr     FIRE
         jsr     PPREV
 PW9:    lda     #ENWORK
@@ -806,14 +807,14 @@ FIRE:   lda     WBUMP
         sta     LA1
         lda     #ACT_BUMP
         sta     LACT
-FR1:    lda     INCUR
+FR1:    lda     INCUR           ; (BU9, above: an rts in reach)
         and     #IN_FIRE
-        beq     FR9
+        beq     BU9
         lda     INPREV
         and     #IN_FIRE
-        bne     FR9             ; held: not a press
+        bne     BU9             ; held: not a press
         lda     LACT
-        bne     FR9             ; (one action at a time)
+        bne     BU9             ; (one action at a time)
         ldx     MYSEAT          ; my tile: the centre of the box
         lda     BX,x
         clc
@@ -844,8 +845,10 @@ FR3:    sta     WR
         beq     FR4             ;   (src/play.c); anything else: drop one
         lda     MTMP2
         cmp     #T_BOMB
+        beq     FR3T
+        cmp     #T_PEND         ; (mine, not yet answered: src/play.c too)
         bne     FR4
-        ldx     MYSEAT
+FR3T:   ldx     MYSEAT
         lda     BDIR,x
         and     #3
         sta     LA1
@@ -857,8 +860,13 @@ FR3:    sta     WR
 FR4:    lda     MTMP2
         cmp     #T_FLOOR
         bne     FR9
-        lda     MOUT
-        cmp     MBOMB
+        lda     MOUT            ; out, and one sent but not answered yet (its
+        ldx     LA2             ;   state hasn't counted it: src/play.c too)
+        cpx     #$80|ACT_DROP
+        bne     FR5
+        clc
+        adc     #1
+FR5:    cmp     MBOMB
         bcs     FR9             ; all my bombs are out
         lda     WR              ; tile index r*13 + c
         asl     a
@@ -877,7 +885,85 @@ FR4:    lda     MTMP2
         sta     LACT
         lda     #SND_DROP
         sta     SND
+        lda     MSCR            ; drawn now, as the other ports do (the server's
+        cmp     #SC_ARENA       ;   state brings it ~45 frames later)
+        bne     FR9
+        lda     #T_PEND
+        jmp     MARKTILE
 FR9:    rts
+
+; ANSWERED -- the server answered my last action (netdec: LA2 = $C0 | the
+; action). A drop whose tile still shows my pending bomb was refused: the
+; floor again. The answer closes the state that holds the action's result.
+ANSWERED:
+        lda     LA2
+        cmp     #$C0
+        bcc     AN9             ; not answered (or nothing written)
+        cmp     #$C0|ACT_DROP
+        bne     AN8
+        lda     LA1             ; its tile, r*13 + c
+        ldx     #0
+AN1:    cmp     #COLS
+        bcc     AN2
+        sbc     #COLS
+        inx
+        bne     AN1
+AN2:    sta     WC
+        stx     WR
+        jsr     TILEAT
+        cmp     #T_PEND
+        bne     AN8
+        lda     #T_FLOOR
+        jsr     MARKTILE
+AN8:    lda     #0
+        sta     LA2
+AN9:    rts
+
+; MARKTILE -- A = a map code for tile (WC, WR): into the planes' map, and
+; the row marked for the compose bank as netdec's FLUSHSEG marks it (its
+; dirty bit, the column's registers in its mask). Between pictures only.
+MARKTILE:
+        pha
+        ldx     WR
+        lda     MROWH,x         ; the map byte's plane offset
+        sec
+        sbc     #FNTEXT>>8
+        sta     CBD+1
+        lda     MROWL,x
+        clc
+        adc     WC              ; (a row's bytes never cross a page)
+        sta     CBD
+        pla
+        ldx     #0
+        ldy     #FB_POKE
+        jsr     FBLIT
+        ldx     WR
+        cpx     #8
+        bcs     MK1
+        lda     BITS8,x
+        ora     DIRTYL
+        sta     DIRTYL
+        jmp     MK2
+MK1:    lda     BITS8-8,x
+        ora     DIRTYH
+        sta     DIRTYH
+MK2:    ldy     WC
+        lda     COLREGS,y
+        ora     RMASK,x
+        cmp     RMASK,x
+        beq     MK9             ; nothing new
+        pha
+        txa
+        clc
+        adc     #RMASKB
+        sta     CBD
+        lda     #0
+        sta     CBD+1
+        pla
+        ldx     #0
+        ldy     #FB_POKE
+        jmp     FBLIT
+MK9:    rts
 
 ACT_DROP EQU    1
 ACT_THROW EQU   2
@@ -890,6 +976,8 @@ ACT_LEAVE EQU   6
 
 DSTART:
 SBITS:  DB      1,2,4,8
+BITS8:  DB      1,2,4,8,16,32,64,128
         INCLUDE "../../build/a26/maprows.inc"
+        INCLUDE "../../build/a26/colregs.inc"
         INCLUDE "../../build/a26/snd.inc"
         END

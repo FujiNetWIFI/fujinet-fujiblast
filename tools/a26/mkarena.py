@@ -24,7 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mkspike as sp  # noqa: E402
 
 LOOK = 3                       # picked 2026-11-15 (gfx/a26/preview/look3-*.png)
-NK = 18
+NK = 19                        # the server's 18, and PEND
+PEND = 18                      # my bomb, drawn at the press (fbdefs.inc T_PEND)
 ENT = 6                        # a tile's entries
 VENT = 7                       # ...and its virtual entries: the seam under it too
 WALLP = (1, 3, 5)              # the fixed band (stone)
@@ -50,6 +51,7 @@ ART6 = {                       # kernel entries 0-5, 3 bits each (bit 2 = left)
     sp.FD:     B(0, 0, 0b010, 0, 0b010, 0),
     sp.BURN:   B(0b101, 0, 0b010, 0, 0b101, 0),
 }
+ART6[PEND] = ART6[sp.BOMB]
 
 
 def kclass(k):

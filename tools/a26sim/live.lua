@@ -1,6 +1,7 @@
 -- live.lua -- a headless MAME run of the 2600 client: snapshots at chosen
 -- seconds, zero-page values logged. Env: A26_SNAPS="5,10,20" (seconds),
--- A26_SHOW="PHASE,LFLAGS,MYSEAT" (zp names), A26_SECS.
+-- A26_SHOW="PHASE,LFLAGS,MYSEAT" (zp names), A26_SECS, A26_FIRE (the
+-- wanderer's frames between fire presses, 100).
 local dir = os.getenv("A26_SIM") or "."
 local zp = dofile(os.getenv("A26_ZP") or "build/a26/zp.lua")
 local sp = manager.machine.devices[":maincpu"].spaces["program"]
@@ -27,6 +28,7 @@ for s in (os.getenv("A26_POKE") or ""):gmatch("[^,]+") do
     if t then pokes[#pokes + 1] = { at = math.floor(tonumber(t) * 60), to = t2 ~= "" and math.floor(tonumber(t2) * 60) or nil, name = nm, val = tonumber(v) } end
 end
 local wander = os.getenv("A26_WANDER")
+local FIREEVERY = tonumber(os.getenv("A26_FIRE") or "100") -- frames between presses
 local wdir, wfire = nil, 0
 math.randomseed(7)
 local n = 0
@@ -58,7 +60,7 @@ _G._live = emu.add_machine_frame_notifier(function()
             wdir = ({ "up", "down", "left", "right" })[math.random(4)]
             field(wdir):set_value(1)
         end
-        field("fire"):set_value((n % 100 == 0) and 1 or 0)
+        field("fire"):set_value((n % FIREEVERY == 0) and 1 or 0)
     end
     if snaps[n] then
         manager.machine.video:snapshot()

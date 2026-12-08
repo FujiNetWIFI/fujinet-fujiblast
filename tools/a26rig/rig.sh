@@ -8,7 +8,8 @@
 # Env: NAME (A26) ROOM (tcp://127.0.0.1:9910/?table=TABLE; ROOM= empty: no key)
 # TABLE (dev1) BOTS (3) START ROUNDS EXTRA (a command run in the namespace
 # first, e.g. tools/rigs/dropproxy.py) A26_SNAPS A26_SHOW (see live.lua)
-# BUILD=1 builds the image first with DEFSRV=127.0.0.1:9910. MAME runs
+# BUILD=1 builds the image first with DEFSRV=127.0.0.1:9910. SRVDIR: the
+# server tree to build (server/; e.g. a `git archive` of an older one). MAME runs
 # throttled: the cart's transactions take real time. Never the production
 # server or the lobby; never pkill mame by name.
 set -euo pipefail
@@ -31,7 +32,7 @@ mkdir -p "$RIG" "$OUT"
 if [ "${BUILD:-0}" = 1 ]; then
     DEFSRV=127.0.0.1:9910 "$HERE/tools/a26/build.sh" > "$RIG/build.log" 2>&1 || { tail -20 "$RIG/build.log"; exit 1; }
 fi
-( cd "$HERE/server" && go build -o "$RIG/fujiblastd" ./cmd/fujiblastd && go build -o "$RIG/blastbot" ./cmd/blastbot )
+( cd "${SRVDIR:-$HERE/server}" && go build -o "$RIG/fujiblastd" ./cmd/fujiblastd && go build -o "$RIG/blastbot" ./cmd/blastbot )
 
 # FujiNet: the binary and its data, a fresh SD with the appkeys, the config
 # without the cloud sections, CONFIG off, BoIP on our port
