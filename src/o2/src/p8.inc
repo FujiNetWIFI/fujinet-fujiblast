@@ -503,7 +503,7 @@ wk_f:
     ret
 
 w40:    db 0, 40, 80, 120
-ssp8:   db 7*S_COL, 1*S_COL, 6*S_COL, 3*S_COL
+ssp8:   db 7*S_COL, 1*S_COL, 6*S_COL, C_VIOLET*S_COL
 
 
     if $ > 0E00h

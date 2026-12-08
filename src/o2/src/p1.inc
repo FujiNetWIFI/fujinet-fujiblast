@@ -361,7 +361,7 @@ ah_tx:
     mov r5,#1
     call ah_win
     mov a,r2
-    mov r6,#C_TAN<<1
+    mov r6,#C_BLUE<<1
     call ah_put
     mov a,#10                   ; ':'
     call ah_put
@@ -460,7 +460,7 @@ ap_b2:
     ret
 
 ; seat tables
-scol:   db C_WHITE<<1, C_RED<<1, C_CYAN<<1, C_TAN<<1
+scol:   db C_WHITE<<1, C_RED<<1, C_CYAN<<1, C_VIOLET<<1
 sbit:   db 1, 2, 4, 8
 soff:   db OFF_PLAYERS, OFF_PLAYERS+PLAYER_SIZE, OFF_PLAYERS+2*PLAYER_SIZE, OFF_PLAYERS+3*PLAYER_SIZE
 
@@ -533,7 +533,7 @@ ab_b:
     ret
 
 ; the seats' sprite colours (attribute bits 5-3)
-ssprc:  db 7*S_COL, 1*S_COL, 6*S_COL, 3*S_COL
+ssprc:  db 7*S_COL, 1*S_COL, 6*S_COL, C_VIOLET*S_COL
 
 ; ab_shapes: each sprite whose frame is not the one in its shape (SHAPED):
 ; its 8 bytes from frames, written straight to the VDC (the shapes take

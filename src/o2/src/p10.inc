@@ -613,7 +613,7 @@ sd_f:
 
 
 bitd:   db 1, 2, 4, 8
-ssprd:  db 7*S_COL, 1*S_COL, 6*S_COL, 3*S_COL
+ssprd:  db 7*S_COL, 1*S_COL, 6*S_COL, C_VIOLET*S_COL
 soffd:  db OFF_PLAYERS, OFF_PLAYERS+PLAYER_SIZE, OFF_PLAYERS+2*PLAYER_SIZE, OFF_PLAYERS+3*PLAYER_SIZE
 
     if $ > 0C00h

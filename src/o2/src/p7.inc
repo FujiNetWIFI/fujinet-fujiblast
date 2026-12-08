@@ -529,8 +529,8 @@ K   set 0
 K   set K+1
     endm
 sbitb:  db 1, 2, 4, 8
-scolb:  db C_WHITE, C_RED, C_CYAN, C_TAN
-ssprb:  db 7*S_COL, 1*S_COL, 6*S_COL, 3*S_COL
+scolb:  db C_WHITE, C_RED, C_CYAN, C_VIOLET
+ssprb:  db 7*S_COL, 1*S_COL, 6*S_COL, C_VIOLET*S_COL
 
     include "beep.inc"
 
