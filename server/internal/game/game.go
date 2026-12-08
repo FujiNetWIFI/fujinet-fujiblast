@@ -237,19 +237,24 @@ func (g *Game) Act(seat, act, a1, a2 int) {
 	}
 }
 
-// near reports whether tile t is the player's centre tile or next to it.
-func (g *Game) near(p *Player, t int) bool {
+// within reports whether tile t is the player's centre tile or next to it,
+// or as much farther as the player could have walked since its last accepted
+// move (up to ActReach tiles in all). A drop can come before the move that
+// took the player there: the Atari 2600 sends its position only now and then
+// while its decoder works through a busy stream.
+func (g *Game) within(p *Player, t int) bool {
 	if t < 0 || t >= tiles {
 		return false
 	}
 	c := CentreTile(p.X, p.Y)
-	dc, dr := abs(t%aw-c%aw), abs(t/aw-c/aw)
-	return dc+dr <= 1
+	d := abs(t%aw-c%aw) + abs(t/aw-c/aw)
+	walked := int(g.J-p.lastMove) * (proto.SpeedBase + p.Speed*proto.SpeedStep) / 16
+	return d <= min(1+(walked+unit-1)/unit, ActReach)
 }
 
 func (g *Game) drop(seat, t int) {
 	p := &g.P[seat]
-	if p.Out >= p.Bombs || !g.near(p, t) {
+	if p.Out >= p.Bombs || !g.within(p, t) {
 		return
 	}
 	switch g.Map[t] {
@@ -311,7 +316,7 @@ func (g *Game) throw(seat, d int) {
 
 func (g *Game) bump(seat, t, d int) {
 	p := &g.P[seat]
-	if !g.near(p, t) {
+	if !g.within(p, t) {
 		return
 	}
 	b := g.bombAt(t)

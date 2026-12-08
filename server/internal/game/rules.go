@@ -25,6 +25,7 @@ const (
 	MaxRange    = 8
 	MaxBombs    = 8
 	MoveSlack   = 24      // units a move may differ from the speed's reach
+	ActReach    = 3       // tiles a drop or a kick may be from the last move
 	WaitGoneJ   = 10 * 60 // link down this long in the waiting room: seat freed
 	GoneJ       = 30 * 60 // ... during a game: freed when the round ends
 	DefRounds   = 3

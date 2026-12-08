@@ -478,3 +478,34 @@ func TestStateSize(t *testing.T) {
 		t.Fatalf("state %d bytes", n)
 	}
 }
+
+// A drop away from the last move's tile is taken once the player could have
+// walked there (a 2600's move comes late), never more than ActReach away.
+func TestDropReach(t *testing.T) {
+	g := started(t)
+	place(g, 0, 4, 4)
+	g.P[0].Bombs = 8
+	g.P[0].lastMove = g.J
+	g.Act(0, proto.ActDrop, tl(6, 4), 0)
+	if g.Map[tl(6, 4)] != proto.TFloor {
+		t.Fatal("2 tiles off at once: taken")
+	}
+	g.Act(0, proto.ActDrop, tl(5, 4), 0)
+	if g.Map[tl(5, 4)] != proto.TBomb {
+		t.Fatal("next tile: refused")
+	}
+	g.Advance(unit) // a tile's walk at speed 0
+	g.Act(0, proto.ActDrop, tl(6, 4), 0)
+	if g.Map[tl(6, 4)] != proto.TBomb {
+		t.Fatal("2 tiles off after a tile's walk: refused")
+	}
+	g.Advance(4 * unit)
+	g.Act(0, proto.ActDrop, tl(4, 7), 0)
+	if g.Map[tl(4, 7)] != proto.TBomb {
+		t.Fatal("ActReach tiles off after a long walk: refused")
+	}
+	g.Act(0, proto.ActDrop, tl(8, 4), 0)
+	if g.Map[tl(8, 4)] != proto.TFloor {
+		t.Fatal("past ActReach: taken")
+	}
+}

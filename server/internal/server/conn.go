@@ -186,19 +186,23 @@ func (c *conn) frame(typ byte, p []byte) bool {
 		}
 		c.mu.Lock()
 		again := c.acked && p[0] == c.lastSeq
-		c.lastSeq, c.acked, c.ack, c.ackSeq = p[0], true, true, p[0]
+		c.lastSeq, c.acked = p[0], true
 		c.mu.Unlock()
-		if again {
-			break // sent again because the answer was lost: not twice
+		if !again { // (sent again because the answer was lost: not twice)
+			if p[1] == proto.ActLeave {
+				t.act(name, proto.ActLeave, 0, 0)
+				c.mu.Lock()
+				c.name = "" // watch from now on; HELLO sits down again
+				c.mu.Unlock()
+			} else if name != "" {
+				t.act(name, int(p[1]), int(p[2]), int(p[3]))
+			}
 		}
-		if p[1] == proto.ActLeave {
-			t.act(name, proto.ActLeave, 0, 0)
-			c.mu.Lock()
-			c.name = "" // watch from now on; HELLO sits down again
-			c.mu.Unlock()
-		} else if name != "" {
-			t.act(name, int(p[1]), int(p[2]), int(p[3]))
-		}
+		// The answer only now: the state it closes must hold the action's
+		// result (the 2600 takes back a drop its answer doesn't show).
+		c.mu.Lock()
+		c.ack, c.ackSeq = true, p[0]
+		c.mu.Unlock()
 	case proto.SCResync:
 		c.mu.Lock()
 		c.last, c.q = nil, nil
