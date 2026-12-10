@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # build.sh -- assemble the Atari 2600 FujiBlast client: build/a26/fujiblst.bin
 # (32K: fifteen 2K banks at $1000, then the fixed half).  Env: FUJI_FIRMWARE
-# (the fn-2600 tree, default ~/Workspace/fn-2600).
+# (the fujinet-firmware tree, default ~/Workspace/fujinet-firmware: the text
+# screens need the 36-column kernel, fw >= bddc0aa42).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-FUJI_FIRMWARE="${FUJI_FIRMWARE:-$HOME/Workspace/fn-2600}"
+FUJI_FIRMWARE="${FUJI_FIRMWARE:-$HOME/Workspace/fujinet-firmware}"
 VCS="$FUJI_FIRMWARE/pico/atari-2600"
 AS=$HOME/asl/asl P2BIN=$HOME/asl/p2bin
 OUT=build/a26${PAL:+-pal}
@@ -12,7 +13,7 @@ SRC=src/atari2600
 mkdir -p "$OUT"
 
 python3 "$VCS/tools/checkdefs.py" "$VCS/firmware/include/fuji_mailbox.h" "$SRC/fujinet.inc" \
-  --extra "FB_TCELL=FN_BLIT_TCELL,FB_PATH=FN_BLIT_PATH,FB_TEXT=FN_BLIT_TEXT,FNBGEN=FN_B_BLITGEN,FH_BSL=FN_HOT_BLIT_SL,FH_BSH=FN_HOT_BLIT_SH,FH_BDL=FN_HOT_BLIT_DL,FH_BDH=FN_HOT_BLIT_DH,FH_BCNT=FN_HOT_BLIT_CNT,FH_BGO=FN_HOT_BLIT_GO,FP_POPCH=FN_PATH_POPCH,FP_SEL0=FN_PATH_SEL0,FP_SEL1=FN_PATH_SEL1,FP_SEL2=FN_PATH_SEL2,FP_SEL3=FN_PATH_SEL3,FP_SEED=FN_PATH_SEED,FP_COMMIT=FN_PATH_COMMIT,FNTROW=FN_T_ROWS,FNTCLH=FN_T_CELL_H,FB_POKE=FN_BLIT_POKE,FB_PPOKE=FN_BLIT_PATHPOKE"
+  --extra "FB_TCELL=FN_BLIT_TCELL,FB_PATH=FN_BLIT_PATH,FB_TEXT=FN_BLIT_TEXT,FNBGEN=FN_B_BLITGEN,FH_BSL=FN_HOT_BLIT_SL,FH_BSH=FN_HOT_BLIT_SH,FH_BDL=FN_HOT_BLIT_DL,FH_BDH=FN_HOT_BLIT_DH,FH_BCNT=FN_HOT_BLIT_CNT,FH_BGO=FN_HOT_BLIT_GO,FP_POPCH=FN_PATH_POPCH,FP_SEL0=FN_PATH_SEL0,FP_SEL1=FN_PATH_SEL1,FP_SEL2=FN_PATH_SEL2,FP_SEL3=FN_PATH_SEL3,FP_SEED=FN_PATH_SEED,FP_COMMIT=FN_PATH_COMMIT,FNTROW=FN_T_ROWS,FNTCLH=FN_T_CELL_H,FB_POKE=FN_BLIT_POKE,FB_PPOKE=FN_BLIT_PATHPOKE,FB_K36=FN_BLIT_K36,FB_K36BG=FN_BLIT_K36BG,K36COL=FN_K36_COLS,K36ROW=FN_K36_ROWS,K36BK0=FN_K36_BANK0,K36NBK=FN_K36_NBANK,K36BACK=FN_K36_BACK,K36BAR=FN_K36_BAR"
 
 python3 tools/a26/mkarena.py "$OUT"
 python3 tools/a26/mknet.py "$OUT"
@@ -40,7 +41,9 @@ parts=(); lsts=()
 for b in $BANKS; do
     [ "$b" = "-" ] && b=stub
     assemble "$b"
-    python3 tools/a26/checkbanks.py "$OUT/$b.lst" $((0x1800)) "$b"
+    # the screens bank's last three bytes are the 36-column kernel's way back
+    limit=$((0x1800)); [ "$b" = screens ] && limit=$((0x17FD))
+    python3 tools/a26/checkbanks.py "$OUT/$b.lst" $limit "$b"
     "$P2BIN" "$OUT/$b.p" "$OUT/$b.bin" -r '$1000-$17FF' -l 0 >/dev/null
     parts+=("$OUT/$b.bin"); lsts+=("$OUT/$b.lst")
 done

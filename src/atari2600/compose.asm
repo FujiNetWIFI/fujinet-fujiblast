@@ -329,10 +329,12 @@ CMR:    clc
 
         INCLUDE "blit.inc"
 
-; AINIT -- the arena was just entered: the planes held text rows. Zero the
-; playfield tables, the map rows and the row colours (plane bytes PFB..119,
-; all six planes: a state sends no floor tiles, and zero is floor), and render
-; the HUD and status rows. Rows are composed as the state fills them.
+; AINIT -- the arena was just entered (the screens bank turned the 36-column
+; kernel off first, so text goes to the planes again). Zero the playfield
+; tables, the map rows and the row colours (plane bytes PFB..119, all six
+; planes: a state sends no floor tiles, and zero is floor), render the HUD
+; and status rows, then ask for the whole state: rows are composed as it
+; fills them, and nothing sent before now reached these planes.
 AINIT:  lda     #$FF
         sta     CROW
         lda     #0
@@ -373,9 +375,17 @@ AI4:    lda     HUDS,x
         jsr     FNCHR
         inx
         bne     AI4
-AI5:    lda     #0
+AI5:    lda     FNBTXG          ; the cartridge has one row buffer: wait for it
+        sta     MTMP            ;   to take this row before the next
+        lda     #0
         sta     FNRSEL+FH_TEND
-        lda     #20
+        tax
+AI5A:   lda     FNBTXG
+        eor     MTMP
+        bmi     AI5B
+        dex
+        bne     AI5A
+AI5B:   lda     #20
         jsr     FNROWA
         ldx     #0
 AI6:    lda     STAS,x
@@ -385,7 +395,13 @@ AI6:    lda     STAS,x
         bne     AI6
 AI7:    lda     #0
         sta     FNRSEL+FH_TEND
-        jmp     WDONE
+        lda     LFLAGS          ; ready for the map: ask for it all again
+        and     #LF_GOT
+        beq     AI8
+        lda     LFLAGS
+        ora     #LF_RESYNC
+        sta     LFLAGS
+AI8:    jmp     WDONE
 
 DSTART:
 HUDS:   DB      "000  0 0 0 0",0

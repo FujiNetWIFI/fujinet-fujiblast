@@ -164,7 +164,7 @@ SO1:    lda     #0
 DIRECT: lda     MSCR
         cmp     #SC_NAME
         bne     DRA
-        jmp     WHEEL
+        jmp     KEYS
 DRA:    cmp     #SC_ROOMS
         bne     DRB
         jmp     ROOMS
@@ -212,125 +212,109 @@ DR6A:   cmp     #SC_OVER
         ldx     #SND_OVER
         stx     SND
 DR6B:
-        cmp     #SC_ARENA
-        bne     DR7
-        lda     #(BKARENA<<4)|ENENTER
+        cmp     #SC_ARENA       ; the arena: the screens bank turns the 36
+        bne     DR7             ;   columns off first (ENLEAVE)
+        lda     #(BKSCR<<4)|ENLEAVE
         jmp     DR8
 DR7:    lda     #(BKSCR<<4)|ENENTER
-DR8:    sta     MRET
-        lda     LFLAGS          ; the new screen needs the names and the map
-        and     #LF_GOT
-        beq     DR9
-        lda     LFLAGS
-        ora     #LF_RESYNC
-        sta     LFLAGS
-DR9:    rts
+DR8:    sta     MRET            ; (the new screen asks for the whole state
+        rts                     ;   once it is set up: SETUP, AINIT)
 
-; ---------------------------------------------------------------- name wheel
-; WHEEL -- up/down turn the letter, fire adds it, left deletes, right (with at
-; least two letters) is done. MSEL = the wheel's letter; MSHOW = $FF: redraw.
-WHEEL:  ldx     #0              ; NLEN
-WH0:    lda     NAME,x
-        beq     WH1
+; ---------------------------------------------------------------- keyboard
+; KEYS -- the name keyboard (screens.asm draws it): the stick moves the
+; cursor (MSEL) over the 36 keys, OK and DEL; FIRE types the key, deletes
+; one, or (OK, with at least two letters) is done. MSHOW collects the rows
+; the screens bank redraws.
+KEYS:   ldx     #0              ; the length
+KY0:    lda     NAME,x
+        beq     KY1
         inx
         cpx     #8
-        bne     WH0
-WH1:    stx     KT0             ; the length
-        lda     INCUR
-        and     #IN_UP
-        beq     WH2
-        lda     INPREV
-        and     #IN_UP
-        bne     WH2
-        inc     MSEL
-        lda     MSEL
-        cmp     #36
-        bcc     WHR
-        lda     #0
-        sta     MSEL
-        jmp     WHR
-WH2:    lda     INCUR
-        and     #IN_DOWN
-        beq     WH3
-        lda     INPREV
-        and     #IN_DOWN
-        bne     WH3
-        dec     MSEL
-        bpl     WHR
-        lda     #35
-        sta     MSEL
-        jmp     WHR
-WH3:    lda     INCUR
-        and     #IN_FIRE
-        beq     WH4
-        lda     INPREV
-        and     #IN_FIRE
-        bne     WH4
-        ldx     KT0
-        cpx     #8
-        bcs     WHR
-        ldy     MSEL
-        lda     WHEELCH,y
-        sta     NAME,x
-        jmp     WHR
-WH4:    lda     INCUR
-        and     #IN_LEFT
-        beq     WH5
-        lda     INPREV
-        and     #IN_LEFT
-        bne     WH5
-        ldx     KT0
-        beq     WHR
-        dex
-        lda     #0
-        sta     NAME,x
-        jmp     WHR
-WH5:    lda     INCUR
-        and     #IN_RIGHT
-        beq     WHD
-        lda     INPREV
-        and     #IN_RIGHT
-        bne     WHD
-        lda     KT0
-        cmp     #2
-        bcc     WHD
-        jmp     WHDONE
-WHR:    lda     #$FF            ; something changed: draw the name again
-        sta     MSHOW
-WHD:    lda     MSHOW
-        cmp     #$FF
-        bne     WHX
-        lda     #0              ; the 8 cells of row 8, cols 2-9
+        bne     KY0
+KY1:    stx     KT0
+        lda     INPREV          ; pressed this frame
+        eor     #$FF
+        and     INCUR
         sta     KT1
-WHL:    ldx     KT1
-        cpx     KT0
-        bcs     WHL1
-        lda     NAME,x          ; typed
-        jmp     WHC
-WHL1:   bne     WHL2            ; the candidate sits at the length
-        ldy     MSEL
-        lda     WHEELCH,y
-        jmp     WHC
-WHL2:   lda     #' '
-WHC:    pha
+        lda     MSEL
+        jsr     KYROW
+        sta     KT2             ; the cursor's row before
         lda     KT1
-        clc
-        adc     #8*12+2
-        sta     CBD
+        lsr     a
+        bcc     KY2
+        lda     MSEL            ; up
+        sec
+        sbc     #KGRIDW
+        bcc     KY9
+        bcs     KYMV
+KY2:    lsr     a
+        bcc     KY3
+        lda     MSEL            ; down (from the bottom row: OK)
+        cmp     #KOK
+        bcs     KY9
+        adc     #KGRIDW
+        cmp     #KOK
+        bcc     KYMV
+        lda     #KOK
+        bne     KYMV
+KY3:    lsr     a
+        bcc     KY4
+        lda     MSEL            ; left
+        beq     KY9
+        sec
+        sbc     #1
+        bcs     KYMV
+KY4:    lsr     a
+        bcc     KY5
+        lda     MSEL            ; right
+        cmp     #KDEL
+        bcs     KY9
+        adc     #1
+        bne     KYMV
+KY5:    lsr     a
+        bcc     KY9
+        ldx     KT0             ; FIRE
+        lda     MSEL
+        cmp     #KOK
+        bne     KY6
+        cpx     #2
+        bcc     KY9
+        jmp     WHDONE
+KY6:    cmp     #KDEL
+        bne     KY7
+        txa
+        beq     KY9
         lda     #0
-        sta     CBD+1
-        sta     CBC
-        pla
-        ldx     #0
-        ldy     #FB_TCELL
-        jsr     FBLIT
-        inc     KT1
-        lda     KT1
-        cmp     #8
-        bne     WHL
-        lda     #0
+        sta     NAME-1,x
+        beq     KYNM
+KY7:    cpx     #8
+        bcs     KY9
+        tay
+        lda     KEYCH,y
+        sta     NAME,x
+KYNM:   lda     MSHOW
+        ora     #KR_NAME
         sta     MSHOW
-WHX:    rts
+KY9:    rts
+KYMV:   sta     MSEL            ; moved: its row now, and the one it left
+        jsr     KYROW
+        tax
+        lda     WBIT,x          ; (bit = the row)
+        ldx     KT2
+        ora     WBIT,x
+        ora     MSHOW
+        sta     MSHOW
+        rts
+; KYROW -- A = key A's row: 0-2 the grid, 3 OK and DEL.
+KYROW:  ldx     #0
+KYR1:   cmp     #KGRIDW
+        bcc     KYR2
+        sbc     #KGRIDW
+        inx
+        cpx     #3
+        bne     KYR1
+KYR2:   txa
+        rts
 
 ; WHDONE -- the name is set: the room, or the list of them.
 WHDONE: ldx     #0              ; MISM: a name byte not yet sent is a zero
@@ -406,29 +390,12 @@ RM2:    lda     INCUR
         jmp     DRSET
 RM9:    rts
 
-WHEELCH: DB     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+KEYCH:  DB      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 ; ROSTER -- the waiting room's controls: the host sets the rounds and starts.
-ROSTER: lda     MSCR
+ROSTER: lda     MSCR            ; (the screens bank draws the rounds)
         cmp     #SC_WAIT
         bne     RO9
-        lda     ROUNDS          ; the rounds, drawn when it changes
-        cmp     MSHOW
-        beq     RO0
-        sta     MSHOW
-        clc
-        adc     #'0'
-        pha
-        lda     #14*12+7
-        sta     CBD
-        lda     #0
-        sta     CBD+1
-        sta     CBC
-        pla
-        ldx     #0
-        ldy     #FB_TCELL
-        jsr     FBLIT
-RO0:
         ldx     MYSEAT
         bmi     RO9
         cpx     HOST

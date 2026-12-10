@@ -61,6 +61,12 @@ COLD2:  txa
         bne     COLD2
         lda     #FP_SEL1
         sta     FNRSEL+FH_PATHO
+; the 36-column kernel off: RESET, or a restart, on a text screen (or CONFIG,
+; which is on it too) leaves the cartridge sending text to it, not the planes
+        lda     #0              ; (CBD/CBC are zero: the RAM was just cleared)
+        ldx     #$FF            ; no band
+        ldy     #FB_K36
+        jsr     FBLIT
 
 ; the HUD (text row 0) and the status row (20)
         lda     #0

@@ -28,6 +28,7 @@ BKJOBS  EQU     7               ; the arena's bomber jobs (vblank, after compose
 NBANKS  EQU     15
 
 MGOTO   EQU     FNTAIL          ; the trampoline, first thing in the tail
+KGO     EQU     MGOTO+3         ; ...and its way in that keeps the stack
 
 ; A bank switch is a jump; where the bank entered carries on is data in MENT.
 ENCOLD  EQU     0               ; power-on: boot
@@ -39,6 +40,15 @@ ENARENA EQU     5               ; the compose bank: set the arena's planes up
 ENBLANK EQU     6               ; the arena: the blank first frame's set-up is done
 ENWALK  EQU     7               ; the play bank: the arena's vblank hop (the walker)
 ENCPRE  EQU     8               ; the compose bank: one unit before the decoder
+; the screens bank's blank frames (screens.asm): the 36-column kernel is set
+; up, or turned off, only in one, and only while no transaction is out
+ENLEAVE EQU     9               ; the screens: a blank frame that turns the
+                                ;   36 columns off and hands over to the arena
+ENHOLD  EQU     10              ; the screens: a blank frame for the link (the
+                                ;   HELLO), the screen kept
+ENREDO  EQU     11              ; the rest of a blank frame, then ENENTER again
+ENRELV  EQU     12              ;   ...then ENLEAVE again
+ENGONE  EQU     13              ;   ...then the arena's ENENTER
 ; MRET = (bank << 4) | entry code: where a work bank hands back to
 
 ; ---------------- persistent zero page ----------------
@@ -165,27 +175,37 @@ PH_COUNT EQU    1
 PH_PLAY EQU     2
 PH_ROUNDEND EQU 3
 PH_GAMEOVER EQU 4
-; the text kernel's cells (live through a frame's text rows)
+; the text kernel's cells (live through a frame's text rows: the arena's HUD)
 MLINE   EQU     POOL+24
 PAD3    EQU     MLINE           ; TXTPOS' 3-cycle pad target: any scratch will do
 SAVSP   EQU     POOL+25
 SND     EQU     POOL+26         ; the sound effect's step (0 = silent)
         INCLUDE "sndequ.inc"
 ; the text screens' persistent cells live on cells that are dead outside the
-; arena (the compose bank's, and player 0's): the arena re-initialises them
-MTABL   EQU     CREG            ; its row-colour table
-MTABH   EQU     CCOL
-MSEL    EQU     P0X             ; a menu's selection
-MSHOW   EQU     P0COL           ; the value last drawn (ROUNDS)
+; arena (the compose bank's, and player 0's): a row's prelude sets CCOL and
+; CMASK before compose reads them, and the jobs bank sets P0X/P0COL every
+; arena frame
+K36PAR  EQU     CCOL            ; the 36-column frame's parity, 0 or 4
+MOLD    EQU     CMASK           ; a screen's drawn mark: the room bar's row, the
+                                ;   winner's lit row, the host's ($FF none)
+MSEL    EQU     P0X             ; a menu's selection: the room, the key
+MSHOW   EQU     P0COL           ; the value last drawn (ROUNDS), the room count,
+                                ;   the keyboard's rows to redraw (KR_*)
 SC_WAIT EQU     1
 SC_ROUND EQU    2
 SC_OVER EQU     3
 SC_CONN EQU     4
 SC_LOST EQU     5
-SC_TITLE EQU    6
-SC_NAME EQU     7
-SC_ROOMS EQU    8
+SC_NAME EQU     6
+SC_ROOMS EQU    7
 SC_ARENA EQU    $10
+
+; the keyboard (screens.asm draws it, play.asm's KEYS drives it): 36 keys in
+; three rows of 12, then OK and DEL; MSHOW's bits are the rows to redraw
+KGRIDW  EQU     12
+KOK     EQU     36
+KDEL    EQU     37
+KR_NAME EQU     $10             ; MSHOW: the name's row (bits 0-3: key rows 0-3)
 
 ; hop scratch (any work bank, any hop; all of POOL..POOLEND)
 ; compose

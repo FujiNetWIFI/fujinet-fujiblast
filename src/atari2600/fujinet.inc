@@ -1,6 +1,6 @@
 ; fujinet.inc -- equates for the FujiNet cartridge mailbox.
 ;
-; Hand-mirrored from fn-2600/pico/atari-2600/firmware/include/
+; Hand-mirrored from fujinet-firmware/pico/atari-2600/firmware/include/
 ; fuji_mailbox.h (the Battleship client's copy, plus the M.U.L.E. blits). tools/checkdefs.py in that tree compares this file against
 ; that header on every build, so the copy cannot drift -- and drift here is
 ; invisible: a client whose control page is one page off comes up, draws a
@@ -74,7 +74,7 @@ FR_BLCK EQU     $11             ; arm the ROM swap -- unused here, see above
 ; One-shot operations, in the bit7-set half of the control page.
 FH_BANK EQU     $80
 FH_TROW EQU     $F0             ; data = row: begin composing it
-FH_TCHR EQU     $F1             ; data = char: append (saturates at 12)
+FH_TCHR EQU     $F1             ; data = char: append (saturates at 12, 36 on k36)
 FH_TEND EQU     $F2             ; data = attribute (0): render the row
 FH_PATHC EQU    $F3             ; data = char: append to the path buffer
 FH_PATHO EQU    $F4             ; data = FP_*: act on the path buffer
@@ -118,6 +118,21 @@ FH_BDL  EQU     $F7             ; destination, low (a text ROW, or a SLOT)
 FH_BDH  EQU     $F8             ; ...high
 FH_BCNT EQU     $F9             ; count, or a cell
 FH_BGO  EQU     $FA             ; data = the transform; fire
+;
+; The 36-column kernel (fw >= bddc0aa42; screens.asm, disp36.inc). FB_K36
+; with src low 1 turns it on and 0 off; while it is on, text rows (FH_TEND)
+; and FB_TCELL (dst = row * K36COL + col) go to it and not to the planes, and
+; banks K36BK0 up are its code. FB_K36BG sets a row's background, or the
+; bar's (dst = K36BAR). The bar sits on the lowest row from 2 down whose
+; column 0 is '>'.
+FB_K36  EQU     20              ; src low byte 1 on; src high byte a band row
+FB_K36BG EQU    21              ; dst = row or K36BAR, cnt = colour
+K36COL  EQU     36
+K36ROW  EQU     14
+K36BK0  EQU     $10             ; the even frame's first bank
+K36NBK  EQU     7               ; banks a frame
+K36BACK EQU     $17FD           ; where this bank gets the frame back
+K36BAR  EQU     $FF
 FB_RAW  EQU     0
 FB_TEXT EQU     1               ; cnt ASCII bytes of the reply -> text row dst
 FB_PATH EQU     7               ; cnt chars of the path buffer -> text row dst

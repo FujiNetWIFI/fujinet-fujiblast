@@ -178,7 +178,10 @@ LKPC:   lda     KT2             ; its cost: ~700 cycles + 65 a byte, and 3 ticks
         lda     MSCR            ; waited long enough (the HELLO never fits an
         cmp     #SC_CONN        ;   overscan): connecting, the screen's bank
         bne     LKPW            ;   gives it a blank frame's picture time;
-        lda     #(BKSCR<<4)|ENENTER ; elsewhere it goes now, whatever it costs
+        lda     MRET            ;   elsewhere it goes now, whatever it costs.
+        cmp     #(BKSCR<<4)|ENFRAME ; (From a frame's overscan only: a blank
+        bne     LKPD            ;   frame's own hop must come back to it.)
+        lda     #(BKSCR<<4)|ENHOLD
         sta     MRET
         rts
 LKPD:   inc     LTMO            ; not in this overscan: next frame

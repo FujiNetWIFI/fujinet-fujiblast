@@ -19,6 +19,7 @@
         INCLUDE "fujinet.inc"
         INCLUDE "fbdefs.inc"
         INCLUDE "../../build/a26/tail.inc"
+        INCLUDE "../../build/a26/scrpos.inc"
 
 UMINB   EQU     16              ; ticks a byte needs: the worst (661 cycles, a frame's
                                 ;   end) + the loop, the compose bank's look, home
@@ -196,10 +197,13 @@ PP4:    cpx     #DS_T_IDX
         rts
 PP5:    cpx     #DS_T_CNT
         bne     PP6
-        ldx     MSCR            ; ...how many there are,
-        cpx     #SC_ROOMS
+        ldx     MSCR            ; ...how many there are (as many as the
+        cpx     #SC_ROOMS       ;   screen has rows for),
         bne     PP5A
-        sta     MSHOW
+        cmp     #ROOMN
+        bcc     PP5B
+        lda     #ROOMN
+PP5B:   sta     MSHOW
 PP5A:   lda     #0
         sta     DLEN
         lda     #DS_T_REC
@@ -217,47 +221,97 @@ PP8:    rts                     ; E bodies: ignored here
 
 ; TREC -- a byte of a table record (id[8], name[12], seated, max, phase,
 ; rounds), A = the byte, DLEN its index, DOFF the table's index. The picked
-; table's id is kept (TABLE); every name is drawn in its row.
+; table's id is kept (TABLE). The room's row is built in the stream path
+; buffer (empty here: map runs are the arena's) and lands whole, with one
+; FB_PATH, at its phase byte: ">" (the cursor's: the cartridge's bar) or " ",
+; " ", the name, "  ", seated "/" max, "   ", WAITING or PLAYING.
 TREC:   sta     MTMP2
         ldx     DLEN
         inc     DLEN
+        lda     MSCR
+        cmp     #SC_ROOMS
+        bne     TR9
         cpx     #8
         bcs     TR1
         lda     DOFF            ; the id of the table the cursor is on
         cmp     MSEL
-        bne     TR9
-        lda     MSCR
-        cmp     #SC_ROOMS
-        bne     TR9
+        bne     TR0
         lda     MTMP2
         sta     TABLE,x
+TR0:    cpx     #0
+        bne     TR9
+        lda     #FP_RST         ; a new record: its row from column 0
+        sta     FNRSEL+FH_PATHO
+        ldx     #'>'
+        lda     DOFF
+        cmp     MSEL
+        beq     TR0A
+        ldx     #' '
+TR0A:   stx     FNRSEL+FH_PATHC
+        lda     #' '
+        sta     FNRSEL+FH_PATHC
 TR9:    rts
 TR1:    cpx     #20
-        bcs     TR9
-        lda     MSCR
-        cmp     #SC_ROOMS
+        bcs     TR3
+        lda     MTMP2           ; the name
+        bne     TR2
+        lda     #' '
+TR2:    sta     FNRSEL+FH_PATHC
+        cpx     #19
         bne     TR9
-        txa                     ; col = x - 8; row 3 + index
-        sec
-        sbc     #8
-        sta     KT0
-        lda     DOFF
-        clc
-        adc     #3
-        tax
-        lda     TIMES12,x
-        clc
-        adc     KT0
+        lda     #' '
+        sta     FNRSEL+FH_PATHC
+        sta     FNRSEL+FH_PATHC
+        rts
+TR3:    bne     TR4
+        jsr     TRDIG           ; seated
+        lda     #'/'
+        sta     FNRSEL+FH_PATHC
+        rts
+TR4:    cpx     #21
+        bne     TR5
+        jsr     TRDIG           ; max
+        lda     #' '
+        sta     FNRSEL+FH_PATHC
+        sta     FNRSEL+FH_PATHC
+        sta     FNRSEL+FH_PATHC
+        rts
+TR5:    cpx     #22
+        bne     TR9
+        ldy     #0              ; the phase: waiting, or not
+        lda     MTMP2
+        beq     TR6
+        ldy     #7
+TR6:    ldx     #7
+TR7:    lda     PHWORD,y
+        sta     FNRSEL+FH_PATHC
+        iny
+        dex
+        bne     TR7
+        lda     DOFF            ; land it: the screen's row for this room
+        cmp     #ROOMN
+        bcs     TR8
+        adc     #ROOMR0
         sta     CBD
         lda     #0
         sta     CBD+1
+        lda     #RSTATC+7
         sta     CBC
-        lda     MTMP2
-        bne     TR2
-        lda     #' '
-TR2:    ldx     #0
-        ldy     #FB_TCELL
-        jmp     FBLIT
+        lda     #0
+        tax
+        ldy     #FB_PATH
+        jsr     FBLIT
+TR8:    lda     #FP_RST         ; leave the buffer empty, as it was
+        sta     FNRSEL+FH_PATHO
+        rts
+; TRDIG -- the byte as one digit ('?' past 9).
+TRDIG:  lda     MTMP2
+        cmp     #10
+        bcc     TRD1
+        lda     #'?'-'0'-1      ; (carry set)
+TRD1:   adc     #'0'
+        sta     FNRSEL+FH_PATHC
+        rts
 
 GOTTYPE:
         sta     DTYPE
@@ -352,7 +406,7 @@ APWARP: txa
 APWRET: rts
 
 ; APWINS -- X = SP_WINS + seat: the HUD's trophy digit (the arena: row 0, col
-; 5 + 2*seat) or the roster's (row 5 + 2*seat, col 11).
+; 5 + 2*seat) or the roster's (scrpos.inc: its seat's row, WINSC).
 APWINS: txa
         sec
         sbc     #SP_WINS
@@ -369,19 +423,18 @@ AW1:    cmp     #SC_WAIT
         bcc     AWRET
         cmp     #SC_OVER+1
         bcs     AWRET
-        txa                     ; (5 + 2*seat)*12 + 11
+        txa                     ; the roster: its seat's row, WINSC
         asl     a
-        clc
-        adc     #5
+        adc     #SEATR0
         tax
-        lda     TIMES12,x
-        clc
-        adc     #11
+        lda     #WINSC
+        jsr     K36AT
+        jmp     AW10
 AW9:    sta     CBD
         lda     #0
         sta     CBD+1
         sta     CBC
-        lda     MTMP2
+AW10:   lda     MTMP2
         clc
         adc     #'0'
         ldx     #0
@@ -389,21 +442,21 @@ AW9:    sta     CBD
         jmp     FBLIT
 AWRET:  rts
 
-; APTIMER -- the timer's three digits: the arena's HUD (row 0, cols 0-2) or the
-; round-end screens' countdown (row 15, cols 3-5).
+; APTIMER -- the timer's three digits: the arena's HUD (row 0, cols 0-2). The
+; round-end screens' countdown is the screens bank's to draw (three cells
+; are more than a byte's time here): it is left in MSHOW.
 APTIMER:
         lda     MSCR
         cmp     #SC_ARENA
         beq     AT0
         cmp     #SC_ROUND
-        beq     AT0
+        beq     ATS
         cmp     #SC_OVER
-        beq     AT0
-        rts
-AT0:    lda     MSCR
-        cmp     #SC_ARENA
-        bne     AT00
-        lda     PHASE
+        bne     ATR
+ATS:    lda     MTMP2
+        sta     MSHOW
+ATR:    rts
+AT0:    lda     PHASE
         cmp     #PH_COUNT
         bne     AT00
         lda     #SND_BEEP       ; the countdown ticks
@@ -434,16 +487,9 @@ AT2:    inx
         jsr     HUDCH
         lda     KT1
         ldx     #2
-; HUDCH -- A = character, X = 0-2: a digit of the timer.
+; HUDCH -- A = character, X = 0-2: a digit of the HUD's timer.
 HUDCH:  sta     KT2
-        lda     MSCR
-        cmp     #SC_ARENA
-        beq     HC1
-        txa
-        clc
-        adc     #15*12+3
-        tax
-HC1:    stx     CBD
+        stx     CBD
         ldx     #0
         stx     CBD+1
         stx     CBC
@@ -462,25 +508,17 @@ APNAME: tya
         bcc     APN0
         cmp     #SC_OVER+1
         bcs     APN0
-        lda     KT0             ; row 5 + 2*seat, col 2 + i
+        lda     KT0             ; its seat's row, NAMEC + i
         lsr     a
         lsr     a
         lsr     a
         asl     a
-        clc
-        adc     #5
+        adc     #SEATR0
         tax
-        lda     TIMES12,x
-        sta     CBD
         lda     KT0
         and     #7
-        clc
-        adc     CBD
-        adc     #2
-        sta     CBD
-        lda     #0
-        sta     CBD+1
-        sta     CBC
+        adc     #NAMEC
+        jsr     K36AT
         lda     MTMP2
         bne     APN00
         lda     #' '
@@ -582,7 +620,9 @@ APMAP:  sta     KT0
         lda     DMROW
         cmp     #$FF
         bne     APM2
-        tya                     ; a run starts here: its row and column
+        lda     #FP_RST         ; a run starts here (nothing is buffered: the
+        sta     FNRSEL+FH_PATHO ;   room list may have left a cut record)
+        tya                     ;   its row and column
         sec
         sbc     #88
         ldx     #0
@@ -722,8 +762,22 @@ ANS9:   rts
 
         INCLUDE "blit.inc"
 
+; K36AT -- a 36-column screen's cell: CBD/CBD+1 = row X * 36 + column A,
+; CBC = 0 (FB_TCELL's destination).
+K36AT:  clc
+        adc     T36L,x
+        sta     CBD
+        lda     T36H,x
+        adc     #0
+        sta     CBD+1
+        lda     #0
+        sta     CBC
+        rts
+
 DSTART:
-TIMES12: DB     0,12,24,36,48,60,72,84,96,108,120,132,144
+T36L:   DB      0,36,72,108,144,180,216,252,288&$FF,324&$FF,360&$FF,396&$FF,432&$FF,468&$FF
+T36H:   DB      0,0,0,0,0,0,0,0,1,1,1,1,1,1
+PHWORD: DB      "WAITINGPLAYING"
         INCLUDE "../../build/a26/netdata.inc"
         INCLUDE "../../build/a26/colregs.inc"
         END

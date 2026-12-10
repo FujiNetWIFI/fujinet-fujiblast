@@ -1,14 +1,41 @@
 #!/usr/bin/env python3
-"""mkscr.py OUTDIR -- the text screens: build/a26/scr.inc.
+"""mkscr.py OUTDIR -- the text screens: build/a26/scr.inc and scrpos.inc.
 
-Each screen is 21 rows: a colour byte per row (bit 7 set: a seat row, the low
-two bits the seat; else an NTSC colour) and the strings the rows start with.
-Dynamic cells (names, wins, timers, values) are blitted over them later.
+The screens are on the cartridge's 36-column kernel: 14 rows of 36. Each
+screen is a list of rows that start with text, (row, column, ink, string); a
+row not in the list stays blank (the kernel starts blank, ink white). An ink
+with bit 7 set is a seat's colour (the low two bits the seat). One row a list
+entry: the cartridge composes a row whole, so a second entry for the same row
+would wipe the first.
+
+Dynamic cells (names, wins, timers, the room list, the keyboard) are written
+over them later at the positions in scrpos.inc, which the decoder shares.
 """
 import os
 import sys
 
-WHITE, GOLD, GREY, RED, CYAN, GREEN = 0x0E, 0x1E, 0x08, 0x36, 0x9E, 0xCC
+WHITE, GOLD, GREY, RED = 0x0E, 0x1E, 0x08, 0x36
+COLS, ROWS = 36, 14
+
+# where the dynamic cells go (scrpos.inc)
+POS = {
+    "SEATR0": 3,    # the first seat row; a seat is every other row
+    "NAMEC": 5,     # a seat's name, 8 columns
+    "WINSC": 18,    # its wins digit
+    "HOSTC": 24,    # "HOST" on the host's row (the waiting room)
+    "ROUNDR": 11,   # the waiting room's rounds digit
+    "ROUNDC": 21,
+    "TIMERR": 12,   # the round-end countdown, 3 digits
+    "TIMERC": 23,
+    "ROOMR0": 3,    # the room list: rows 3-11, the bar's '>' in column 0
+    "ROOMN": 9,
+    "RNAMEC": 2,    # a room's name (12), seated/max, state word (7)
+    "RSEATC": 16,
+    "RSTATC": 22,
+    "KNAMER": 3,    # the keyboard: the name's row and column
+    "KNAMEC": 14,
+    "KROWR0": 5,    # the key rows: 5, 7, 9, then OK and DEL on 11
+}
 
 SCREENS = {}
 
@@ -17,68 +44,84 @@ def screen(name, rows):
     SCREENS[name] = rows
 
 
-def seatrows():
-    r = {}
-    for s in range(4):
-        r[5 + 2 * s] = (0x80 | s, "%d" % (s + 1))
-    return r
+def centre(text):
+    return (COLS - len(text)) // 2
 
 
-base = {0: (WHITE, "FUJIBLAST")}
-w = dict(base)
-w.update(seatrows())
-w.update({2: (GREY, "WAITING ROOM"), 14: (GREY, "ROUNDS"), 17: (WHITE, "HOST: FIRE"),
-          18: (WHITE, "STARTS"), 19: (GREY, "LEFT/RIGHT"), 20: (GREY, "SETS ROUNDS")})
-screen("WAIT", w)
-r = dict(base)
-r.update(seatrows())
-r.update({2: (GOLD, "ROUND OVER"), 14: (GREY, "NEXT ROUND"), 15: (GREY, "IN")})
-screen("ROUND", r)
-o = dict(base)
-o.update(seatrows())
-o.update({2: (GOLD, "GAME OVER"), 14: (GREY, "BACK TO ROOM"), 15: (GREY, "IN")})
-screen("OVER", o)
-screen("CONN", {0: (WHITE, "FUJIBLAST"), 8: (GREY, "CONNECTING"), 10: (GREY, "TO THE")
-                , 11: (GREY, "SERVER")})
-screen("LOST", {0: (WHITE, "FUJIBLAST"), 8: (RED, "LINK LOST"), 11: (GREY, "PRESS RESET"),
-                12: (GREY, "TO RETRY")})
-screen("TITLE", {3: (WHITE, "FUJIBLAST"), 6: (GOLD, "A BOMB MAZE"), 7: (GOLD, "FOR 2-4"),
-                 14: (GREY, "FIRE: PLAY"), 17: (GREY, "FUJINET")})
+def row(line, text, ink=GREY, col=None):
+    return (line, centre(text) if col is None else col, ink, text)
 
-screen("NAME", {0: (WHITE, "FUJIBLAST"), 3: (GOLD, "WHO ARE YOU?"), 12: (GREY, "UP DOWN: ABC"),
-                13: (GREY, "FIRE: ADD"), 14: (GREY, "LEFT: DELETE"), 15: (GREY, "RIGHT: DONE")})
-screen("ROOMS", {0: (WHITE, "FUJIBLAST"), 1: (GOLD, "PICK A ROOM"), 3: (GREY, ""), 4: (GREY, ""),
-                 5: (GREY, ""), 6: (GREY, ""), 7: (GREY, ""), 8: (GREY, ""), 9: (GREY, ""),
-                 10: (GREY, ""), 14: (GREY, "UP DOWN: PICK"), 15: (GREY, "FIRE: JOIN")})
 
-ORDER = ["WAIT", "ROUND", "OVER", "CONN", "LOST", "TITLE", "NAME", "ROOMS"]
+TITLE = row(0, "FUJIBLAST", WHITE)          # on the cartridge's blue strip
+
+
+def roster(head, foot):
+    rows = [TITLE, row(1, head, GOLD),
+            row(2, "PLAYER" + " " * (POS["WINSC"] - 1 - POS["NAMEC"] - 6) + "WINS",
+                col=POS["NAMEC"])]
+    for seat in range(4):
+        rows.append(row(POS["SEATR0"] + 2 * seat, "%d" % (seat + 1), 0x80 | seat, 2))
+    rows.extend(foot)
+    return rows
+
+
+def timer_foot(text):
+    return [row(POS["TIMERR"], text, col=POS["TIMERC"] - 2 - len(text) + 1)]
+
+
+screen("WAIT", roster("WAITING ROOM", [
+    row(POS["ROUNDR"], "ROUNDS:", col=POS["ROUNDC"] - 8),
+    row(12, "HOST: LEFT/RIGHT SETS THE ROUNDS"),
+    row(13, "HOST: FIRE STARTS THE GAME")]))
+screen("ROUND", roster("ROUND OVER", timer_foot("NEXT ROUND IN")))
+screen("OVER", roster("GAME OVER", timer_foot("BACK TO THE ROOM IN")))
+screen("CONN", [TITLE, row(6, "CONNECTING TO THE SERVER")])
+screen("LOST", [TITLE, row(6, "LINK LOST", RED), row(8, "PRESS RESET TO RETRY")])
+screen("NAME", [TITLE, row(1, "WHO ARE YOU?", GOLD),
+                row(13, "STICK: MOVE   FIRE: PICK")])
+screen("ROOMS", [TITLE, row(1, "PICK A ROOM", GOLD),
+                 row(2, "ROOM" + " " * (POS["RSEATC"] - 1 - POS["RNAMEC"] - 4) + "SEATS  STATE",
+                     col=POS["RNAMEC"]),
+                 row(13, "UP/DOWN: PICK   FIRE: JOIN")])
+
+ORDER = ["WAIT", "ROUND", "OVER", "CONN", "LOST", "NAME", "ROOMS"]   # SC_* - 1
+
+
+def check():
+    for name, rows in SCREENS.items():
+        seen = set()
+        for line, col, ink, text in rows:
+            assert 0 <= line < ROWS and line not in seen, (name, line)
+            seen.add(line)
+            assert col + len(text) <= COLS, (name, line, text)
+            # the cartridge puts its bar on a row whose column 0 is '>'
+            assert not (col == 0 and text.startswith(">")), (name, line)
+    # the countdown's digits fit after its words
+    for name in ("ROUND", "OVER"):
+        line, col, ink, text = [ent for ent in SCREENS[name] if ent[0] == POS["TIMERR"]][0]
+        assert col + len(text) < POS["TIMERC"] and POS["TIMERC"] + 3 <= COLS, name
+    assert POS["ROOMR0"] + POS["ROOMN"] <= 13
+    assert POS["RSTATC"] + 7 <= COLS
 
 
 def main():
+    check()
     out = sys.argv[1]
-    L = ["; GENERATED by tools/a26/mkscr.py -- do not edit."]
-    strs = []
-    for n in ORDER:
-        rows = SCREENS[n]
-        L.append("SCC_%s:" % n)
-        L.append("        db      " + ",".join("$%02X" % (rows[k][0] if k in rows else GREY) for k in range(21)))
-    for n in ORDER:
-        rows = SCREENS[n]
-        L.append("SCR_%s:" % n)
-        for k in range(21):
-            if k in rows:
-                lab = "S_%s_%d" % (n, k)
-                L.append("        db      %d" % k)
-                L.append("        dw      %s" % lab)
-                strs.append((lab, rows[k][1]))
-        L.append("        db      $FF")
-    for lab, t in strs:
-        L.append('%s: db "%s",0' % (lab, t))
-    L.append("SCCL:   db      " + ",".join("<SCC_%s" % n for n in ORDER).replace("<", "(").replace(",", ")&$FF,") + ")&$FF")
-    L.append("SCCH:   db      " + ",".join("SCC_%s>>8" % n for n in ORDER))
-    L.append("SCRL:   db      " + ",".join("SCR_%s" % n for n in ORDER).replace(",", "&$FF,") + "&$FF")
-    L.append("SCRH:   db      " + ",".join("SCR_%s>>8" % n for n in ORDER))
-    open(os.path.join(out, "scr.inc"), "w").write("\n".join(L) + "\n")
+    lines = ["; GENERATED by tools/a26/mkscr.py -- do not edit.",
+             "; A screen: (row, column, ink, string, 0) a row; $FF ends."]
+    for name in ORDER:
+        lines.append("SCR_%s:" % name)
+        for line, col, ink, text in SCREENS[name]:
+            lines.append('        db      %d,%d,$%02X,"%s",0' % (line, col, ink, text))
+        lines.append("        db      $FF")
+    lines.append("SCRL:   db      " + ",".join("SCR_%s&$FF" % name for name in ORDER))
+    lines.append("SCRH:   db      " + ",".join("SCR_%s>>8" % name for name in ORDER))
+    open(os.path.join(out, "scr.inc"), "w").write("\n".join(lines) + "\n")
+    pos = ["; GENERATED by tools/a26/mkscr.py -- do not edit.",
+           "; Where the text screens' dynamic cells go (36-column rows)."]
+    for key, val in POS.items():
+        pos.append("%-8sEQU     %d" % (key, val))
+    open(os.path.join(out, "scrpos.inc"), "w").write("\n".join(pos) + "\n")
 
 
 if __name__ == "__main__":
