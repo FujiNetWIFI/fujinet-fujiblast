@@ -46,9 +46,10 @@ ENLEAVE EQU     9               ; the screens: a blank frame that turns the
                                 ;   36 columns off and hands over to the arena
 ENHOLD  EQU     10              ; the screens: a blank frame for the link (the
                                 ;   HELLO), the screen kept
-ENREDO  EQU     11              ; the rest of a blank frame, then ENENTER again
+ENREDO  EQU     11              ; the rest of a blank frame, then ENRESUME
 ENRELV  EQU     12              ;   ...then ENLEAVE again
 ENGONE  EQU     13              ;   ...then the arena's ENENTER
+ENRESUME EQU    14              ; the screens: go on setting the screen up (MOLD)
 ; MRET = (bank << 4) | entry code: where a work bank hands back to
 
 ; ---------------- persistent zero page ----------------
@@ -187,7 +188,8 @@ SND     EQU     POOL+26         ; the sound effect's step (0 = silent)
 ; arena frame
 K36PAR  EQU     CCOL            ; the 36-column frame's parity, 0 or 4
 MOLD    EQU     CMASK           ; a screen's drawn mark: the room bar's row, the
-                                ;   winner's lit row, the host's ($FF none)
+                                ;   winner's lit row, the host's ($FF none);
+                                ;   while it is set up, how far (screens.asm)
 MSEL    EQU     P0X             ; a menu's selection: the room, the key
 MSHOW   EQU     P0COL           ; the value last drawn (ROUNDS), the room count,
                                 ;   the keyboard's rows to redraw (KR_*)

@@ -2,13 +2,17 @@
 # build.sh -- assemble the Atari 2600 FujiBlast client: build/a26/fujiblst.bin
 # (32K: fifteen 2K banks at $1000, then the fixed half).  Env: FUJI_FIRMWARE
 # (the fujinet-firmware tree, default ~/Workspace/fujinet-firmware: the text
-# screens need the 36-column kernel, fw >= bddc0aa42).
+# screens need the 36-column kernel, fw >= bddc0aa42). Rig only, never
+# shipped: CARTLAG / CARTINIT (timer ticks, >= 1) make the screens bank wait
+# that long after each row or blit / turning the 36 columns on or off before
+# it looks for the answer, as the real cartridge's core0 takes time Stella's
+# does not (build/a26-lag).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 FUJI_FIRMWARE="${FUJI_FIRMWARE:-$HOME/Workspace/fujinet-firmware}"
 VCS="$FUJI_FIRMWARE/pico/atari-2600"
 AS=$HOME/asl/asl P2BIN=$HOME/asl/p2bin
-OUT=build/a26${PAL:+-pal}
+OUT=build/a26${PAL:+-pal}${CARTLAG:+-lag}
 SRC=src/atari2600
 mkdir -p "$OUT"
 
@@ -26,7 +30,7 @@ python3 tools/a26/mksnd.py "$OUT"
 } > "$OUT/endpoint.inc"
 
 assemble() {   # NAME
-    ( cd "$SRC" && "$AS" -q -L -i . -i "../../$OUT" ${PAL:+-D PAL=1} "$1.asm" )
+    ( cd "$SRC" && "$AS" -q -L -i . -i "../../$OUT" ${PAL:+-D PAL=1} ${CARTLAG:+-D CARTLAG=$CARTLAG -D CARTINIT=${CARTINIT:-1}} "$1.asm" )
     mv "$SRC/$1.p" "$OUT/$1.p"
     mv -f "$SRC/$1.lst" "$OUT/$1.lst"
 }

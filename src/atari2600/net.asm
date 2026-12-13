@@ -123,7 +123,12 @@ LKD1:   cpx     #LQ_STAT
         bcc     LKD1B
 LKD1A:  lda     #RDMAX
 LKD1B:  sta     KT0             ; READ this many
-        jmp     POSTREAD
+        jsr     HELD
+        bcc     LKD1C
+        lda     #0              ; (a screen is being set up: they wait, and
+        sta     LPOLL           ;   a STATUS asks again after it)
+        rts
+LKD1C:  jmp     POSTREAD
 LKD1Z:  lda     #2              ; nothing waiting: look again in 2 frames
         sta     LPOLL
         jmp     LKIDLE
@@ -144,7 +149,10 @@ LKD2A:  sta     RLEFT
 LKIDLE: lda     RLEFT           ; a reply is still being decoded (the decode bank,
         beq     LKPOST          ;   next hop): post nothing until it is whole
         rts
-LKPOST: inc     LPING           ; the keepalive clock: 2-frame units
+LKPOST: jsr     HELD            ; a screen is being set up: nothing new
+        bcc     LKP00
+        rts
+LKP00:  inc     LPING           ; the keepalive clock: 2-frame units
         lda     MFRAME
         lsr     a
         bcc     LKP0
@@ -186,6 +194,23 @@ LKPC:   lda     KT2             ; its cost: ~700 cycles + 65 a byte, and 3 ticks
         rts
 LKPD:   inc     LTMO            ; not in this overscan: next frame
         rts
+; HELD -- carry set: the screens bank is setting a screen up or turning the
+; 36 columns off (MRET names one of its blank frames next). The cartridge
+; holds its rows and blits while a transaction is out, so the link posts
+; nothing until it is done; the transaction out finishes, the decoder decodes.
+HELD:   lda     MRET
+        ldx     #4
+HD1:    cmp     HELDT,x
+        beq     HD8
+        dex
+        bpl     HD1
+        clc
+        rts
+HD8:    sec
+        rts
+HELDT:  DB      (BKSCR<<4)|ENENTER,(BKSCR<<4)|ENRESUME,(BKSCR<<4)|ENREDO
+        DB      (BKSCR<<4)|ENLEAVE,(BKSCR<<4)|ENRELV
+
 ; WDROP -- take frame A (X bytes) out of the WRITE if it has others too.
 ; Z set: dropped.
 WDROP:  stx     MTMP

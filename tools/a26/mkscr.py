@@ -100,6 +100,10 @@ def check():
     for name in ("ROUND", "OVER"):
         line, col, ink, text = [ent for ent in SCREENS[name] if ent[0] == POS["TIMERR"]][0]
         assert col + len(text) < POS["TIMERC"] and POS["TIMERC"] + 3 <= COLS, name
+    # screens.asm resumes a set-up at a row's byte offset in its list, kept
+    # below its SU_ON/SU_OFF marks ($FD, $FE)
+    for name, rows in SCREENS.items():
+        assert sum(4 + len(text) for _, _, _, text in rows) + 1 <= 0xFD, name
     assert POS["ROOMR0"] + POS["ROOMN"] <= 13
     assert POS["RSTATC"] + 7 <= COLS
 

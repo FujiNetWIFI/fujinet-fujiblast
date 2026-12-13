@@ -13,9 +13,12 @@
 ; The arena keeps its own kernel, which draws the planes. The cartridge
 ; renders text for one or the other, so a text screen turns the 36 columns on
 ; as it is set up, and ENLEAVE turns them off before the arena. Both happen in
-; a BLANK frame, and only while no transaction is out: the cartridge holds
+; BLANK frames, and only while no transaction is out: the cartridge holds
 ; text rows and blits until a transaction is back, and it has one row buffer
-; and one blit slot.
+; and one blit slot. The link posts nothing meanwhile (net.asm HELD). A
+; screen takes as many blank frames as its rows need: each goes on from where
+; the last one stopped (MOLD), as the real cartridge takes longer a row than
+; Stella's.
 ;
 ; Names, wins and the room list are written by the decoder as they arrive
 ; (netdec.asm, at scrpos.inc's places); the rest that changes -- the keyboard,
@@ -61,6 +64,11 @@ SENTRY: lda     MENT
         bne     SE0
         jmp     SFR
 SE0:    cmp     #ENENTER
+        bne     SE1
+        lda     #SU_OFF         ; a new screen: from the start
+        sta     MOLD
+        bne     SEN
+SE1:    cmp     #ENRESUME
         beq     SEN
         cmp     #ENLEAVE
         beq     SLV
@@ -69,9 +77,9 @@ SE0:    cmp     #ENENTER
         jmp     SRST            ; the rest of a blank frame
 
 ; ---------------------------------------------------------------- blank frames
-; A new screen: its first frame is blank, its rows are composed while the
+; A new screen: its first frames are blank, its rows are composed while the
 ; picture's time goes by (every frame stays 262 lines), and the link has a
-; turn there too. If the cartridge was busy, the next frame tries again.
+; turn there too. What did not fit goes on in the next frame (ENRESUME).
 SEN:    jsr     SBLANK
         jsr     SETUP
         lda     #(BKSCR<<4)|ENBLANK
@@ -232,27 +240,44 @@ KPOS1:  sbc     #15
         rts
 
 ; ---------------------------------------------------------------- set-up
-; SETUP -- MSCR is the new screen: the kernel on and blank, then its rows.
-; Carry set: the cartridge was busy (the next frame tries again).
+; SETUP -- MSCR is the new screen: the kernel on and blank, then its rows, as
+; far as this frame goes. MOLD is how far: SU_OFF, SU_ON, then the offset of
+; the next row in the screen's list. Carry set: not done (the next frame goes
+; on).
+SU_OFF  EQU     $FE             ; the 36 columns to turn off,
+SU_ON   EQU     $FD             ;   then on (mkscr.py keeps a list shorter)
 SETUP:  lda     #SBMINB
         sta     KMIN
-        lda     #130            ; the link idle, with time left for the rest
+        lda     #ROWMIN+SBMINB  ; the link idle, with time left for a row
         jsr     LWAIT
         bcs     SU0
         jsr     DINIT
-        lda     #0              ; off and on again: on starts it blank, whatever
-        jsr     K36SET          ;   screen (or console RESET) came before
+        lda     MOLD            ; off and on again: on starts it blank, whatever
+        cmp     #SU_OFF         ;   screen (or console RESET) came before
+        bne     SUA
+        lda     #0
+        jsr     K36SET
         bcs     SU0
+        lda     #SU_ON
+        sta     MOLD
+SUA:    lda     MOLD
+        cmp     #SU_ON
+        bne     SU0A
         lda     #1
         jsr     K36SET
-        bcc     SU0A
-SU0:    rts
-SU0A:
-        ldx     MSCR
+        bcs     SU0
+        lda     #0
+        sta     MOLD
+SU0A:   ldx     MSCR
         lda     SCRL-1,x
+        clc
+        adc     MOLD
         sta     LSTP
         lda     SCRH-1,x
+        adc     #0
         sta     LSTP+1
+        bne     SU1             ; (always: the lists are in this bank)
+SU0:    rts
 SU1:    ldy     #0
         lda     (LSTP),y        ; the row ($FF: no more)
         bmi     SU8
@@ -286,9 +311,13 @@ SU5:    iny                     ; the next row's entry
         bcc     SU6
         inc     LSTP+1
 SU6:    lda     KINK
-        jsr     ENDROW
-        bcc     SU1
-        rts
+        jsr     ENDROW          ; (keeps Y: the row's length in the list)
+        bcs     SU0
+        tya                     ; drawn: the next frame starts after it
+        clc
+        adc     MOLD
+        sta     MOLD
+        jmp     SU1
 SU8:    lda     #$FF            ; nothing drawn yet
         sta     MOLD
         sta     MSHOW
@@ -411,6 +440,10 @@ LW8:    clc
 ENDROW: ldx     FNBTXG
         stx     MTMP
         sta     FNRSEL+FH_TEND
+        IFDEF   CARTLAG
+        lda     #CARTLAG
+        jsr     CLAG
+        ENDIF
 ER1:    lda     FNBTXG
         eor     MTMP
         bmi     ER8
@@ -436,6 +469,15 @@ SBLIT:  sta     FNRSEL+FH_BSH
         lda     FNBGEN
         sta     MTMP
         sty     FNRSEL+FH_BGO
+        IFDEF   CARTLAG
+        lda     #CARTLAG
+        jsr     CLAG
+        cpy     #FB_K36
+        bne     SB0
+        lda     #CARTINIT
+        jsr     CLAG
+SB0:
+        ENDIF
 SB1:    lda     FNBGEN
         cmp     MTMP
         bne     SB8
@@ -446,6 +488,20 @@ SB1:    lda     FNBGEN
         rts
 SB8:    clc
         rts
+
+        IFDEF   CARTLAG
+; CLAG -- rig only (build.sh CARTLAG): about A ticks before looking for the
+; cartridge's answer, the time the real one's core0 takes (A >= 1). Keeps
+; X, Y.
+CLAG:   sta     MTMP2
+CLG1:   lda     #8
+CLG2:   sec
+        sbc     #1
+        bne     CLG2
+        dec     MTMP2
+        bne     CLG1
+        rts
+        ENDIF
 
 ; K36SET -- FB_K36 with source low A: 1 on, 0 off; no band.
 K36SET: tax
@@ -809,7 +865,7 @@ KSH2:   sta     FNRSEL+FH_TCHR
         rts
 
 DSTART:
-NEXTAB: DB      (BKSCR<<4)|ENENTER,(BKSCR<<4)|ENLEAVE,(BKARENA<<4)|ENENTER
+NEXTAB: DB      (BKSCR<<4)|ENRESUME,(BKSCR<<4)|ENLEAVE,(BKARENA<<4)|ENENTER
 HOSTW:  DB      "HOST    "
 KRBIT:  DB      1,2,4,8
 SEATCOL: DB     $0E,$4C,$9C,$CC
