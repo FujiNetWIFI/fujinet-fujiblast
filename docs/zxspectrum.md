@@ -34,6 +34,14 @@ Put `fujiblst.tap` where the card can mount it and boot it from CONFIG. Tapes
 boot only on the card's development firmware (fujinet-firmware #2721) until
 that reaches master.
 
+With no Spectrum at hand, `tools/zxrig/play.sh` plays it in a MAME window: the
+card, a fujinet-pc and a private server with the live server's house bots
+(1, 2 and 3 bots in three rooms). `--live` plays on the live server instead;
+`--model spectrum` is the 48K (beeper), the default `spec128` has the AY. The
+name is kept between runs. Close the window or press Ctrl-C to end. In MAME,
+the arrows and Left Ctrl are the card's Kempston, and Left Shift is CAPS SHIFT
+(BREAK is Left Shift + SPACE).
+
 ## Keys
 
 | Key | |

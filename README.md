@@ -675,6 +675,7 @@ For the ZX Spectrum (MAME with the FujiNet card, a private fujinet-pc and server
 
 ```
 tools/zxrig/run.sh game r2r/zxspectrum/fujiblst.tap --model spec128   # tools/zxrig/scenarios/game.steps; models: spectrum, spec128, specpls2, specpl2a, specpls3
+tools/zxrig/play.sh [--model DRIVER] [--live]                          # play it in a MAME window: the private server's house bots, or the live server
 ```
 
 - The scenarios: `live`, `walk`, `game`, `menus`, `cut`, `drop`, `burst`, `sound`, `titlesnd`, `title`, `scene`, `engine` (docs/zxspectrum.md). The guard fails a frame where the engine's interrupt didn't run exactly once.
