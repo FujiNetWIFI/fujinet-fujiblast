@@ -11,13 +11,14 @@
 
         SECTION code_user
 
-        PUBLIC  _zx_under, _zx_restore_box, _zx_make_bare, _zx_merge, _zx_bomber
-        PUBLIC  _zx_sprites_over, _zx_anim_step, _zx_spr_forget
-        EXTERN  _zx_anim_k, _zx_anim_n, _zx_anim_i, _zx_anim_flag, _frame_count
-        EXTERN  _zx_dq_pend, dq_pr, dq_put, dq_head, dq_tail, _zx_sbig
+        PUBLIC  _zx_under, _zx_make_bare, _zx_merge, _zx_bomber, rb_move
+        PUBLIC  _zx_sprites_over, _zx_anim_step, _zx_spr_forget, _gfx_tile
+        PUBLIC  rb_y0, rb_c0, rb_w0, rb_ny, rb_nc, rb_nw, rr_at
+        EXTERN  _zx_anim_k, _zx_anim_n, _zx_anim_i, _zx_anim_flag, _zx_anim_in, _tile_anim_attr, _frame_count
+        EXTERN  _zx_dq_pend, dq_pr, dq_put, dq_putc, dq_head, dq_tail, _zx_sbig
         EXTERN  _zx_son, _zx_sx, _zx_sy, _zx_sfr, _zx_sseat, _zx_seat_ink
-        EXTERN  asm_NIRVANAP_drawW, asm_NIRVANAP_drawTW
-        EXTERN  attribs, deltas, _zx_map1
+        EXTERN  asm_NIRVANAP_drawW, asm_NIRVANAP_drawTW, asm_NIRVANAP_drawT
+        EXTERN  attribs, deltas, bitmaps, _zx_map1
         EXTERN  _zx_drawn, _zx_dph, _zx_arena_on, _zx_scr_paper, _zx_floor_attr
         EXTERN  _zx_tiles, _tile_bt, _cell_wall, _cell_wall8
         EXTERN  _spr_bits, _spr_inks, _spr_wide, _spr_shifted
@@ -26,7 +27,6 @@
         defc    NONE = $FF
         defc    T_FLOOR = 0
         defc    TS_SLOT0 = 38           ; (gfxdata.h: checked by gfx.c)
-        defc    TS_PAPER = 50
         defc    NV_WIDE = 72
         defc    PAGE_C = $D2            ; (zx.h's ZX_PAGE_C)
         defc    BLACK_PAPER = $40       ; ink 0, paper 0, BRIGHT
@@ -177,7 +177,12 @@ un_kind:
         pop     hl
         push    de
         ld      e,a
-        ld      a,(un_col)              ; + the column's 8
+        ld      a,c                     ; + the tile column's 8
+        sub     AX
+        and     1
+        rlca
+        rlca
+        rlca
         add     a,e
         add     a,32                    ; (the attributes follow the bitmap)
         ld      e,a
@@ -186,9 +191,6 @@ un_kind:
         pop     de
         ld      a,(hl)
         ret
-
-; (the tile's column times 8, for its attributes: set before un_arena's last lines)
-un_col: defb    0
 
 ; uint8_t zx_under(uint8_t y, uint8_t c, uint8_t *b): under, for C (gfx.c's
 ; merge over tiles)
@@ -203,24 +205,13 @@ _zx_under:
         inc     hl
         ld      d,(hl)
         push    de
-        call    under_c
+        call    under
         pop     hl
         ld      (hl),d
         inc     hl
         ld      (hl),e
         ld      l,a
         ret
-
-; under, with the tile column's attribute offset (8 a column) set first
-under_c:
-        ld      a,c
-        sub     AX
-        and     1
-        add     a,a
-        add     a,a
-        add     a,a
-        ld      (un_col),a
-        jp      under
 
 ; scr: HL the bitmap of line B, column C
 scr:
@@ -287,46 +278,444 @@ at_file:
         ld      h,a
         ret
 
-; void zx_restore_box(uint8_t y0, uint8_t c0, uint8_t w0, uint8_t ny, uint8_t nc,
-; uint8_t nw): the blocks of the box at (y0, c0), w0 columns wide and 16
-; lines tall, that the box at (ny, nc, nw) doesn't cover, as the screen has
-; them without sprites
-_zx_restore_box:
-        ld      hl,2
-        add     hl,sp
-        ld      de,rb_y0
-        ld      bc,6
-        ldir
-rb_go:
-        ld      a,(rb_y0)
-        ld      b,a
-        ld      e,8                     ; bands
-rb_band:
-        ld      a,b
-        cp      191
-        jr      nc,rb_done              ; (off the bottom)
+; ---- a sprite's move: what its old box covered, put back ---------------------
+;
+; rb_move (dq.asm's, in the frame interrupt's hook: every register may
+; change): the blocks of the old box (rb_y0 its first line, even; rb_c0,
+; rb_w0 columns; 16 lines; w0 0: none) that the new box (rb_ny, rb_nc, rb_nw;
+; nw 0: none) doesn't cover, as the screen has them without sprites. Column
+; by column, each a run of 2-line bands: the whole column, or what is above or
+; below the new box.
+rb_move:
+        ld      a,(rb_w0)
+        or      a
+        ret     z
+        ld      a,(rb_nw)               ; (bit 7: by whole tiles, bo_box's choice)
+        add     a,a
+        jp      c,rb_tiles
         ld      a,(rb_c0)
         ld      c,a
-        ld      a,(rb_w0)
-        ld      d,a
-rb_col:
-        ld      a,c
-        cp      32
-        jr      nc,rb_next              ; (off the right)
-        ld      a,(rb_ny)               ; under the new box?
-        neg
-        add     a,b
-        cp      16
-        jr      nc,rb_put
-        ld      a,(rb_nc)
-        neg
-        add     a,c
+rm_col: ld      a,(rb_nw)
+        or      a
+        jr      z,rm_all
+        ld      a,c                     ; in the new box's columns?
+        ld      hl,rb_nc
+        sub     (hl)
         ld      hl,rb_nw
         cp      (hl)
-        jr      c,rb_next
-rb_put:
+        jr      nc,rm_all
+        ld      a,(rb_y0)
+        ld      b,a
+        ld      a,(rb_ny)
+        sub     b                       ; ny - y0
+        jr      z,rm_next               ; (the same lines: covered)
+        jr      c,rm_up
+        cp      16
+        jr      nc,rm_all               ; (no line in common)
+        rrca                            ; the bands above the new box
+        ld      e,a
+        call    rr_run
+        jr      rm_next
+rm_up:  neg                             ; y0 - ny: the bands below it
+        cp      16
+        jr      nc,rm_all
+        rrca
+        ld      e,a
+        ld      a,(rb_ny)
+        add     a,16
+        ld      b,a
+        call    rr_run
+        jr      rm_next
+rm_all: ld      a,(rb_y0)
+        ld      b,a
+        ld      e,8
+        call    rr_run
+rm_next:
+        inc     c
+        ld      a,(rb_w0)
+        ld      hl,rb_c0
+        add     a,(hl)
+        cp      c
+        jr      nz,rm_col
+        ret
+
+; rb_tiles: the arena's tiles the old box touches, whole (the engine's drawT:
+; 1,712 T a tile, ~107 a block): a move that leaves most of its old box
+rb_tiles:
+        ld      a,(rb_y0)               ; tile rows: (y - 8) >> 4, and the next if
+        sub     8                       ; not on one
+        ld      b,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and     $0F
+        ld      (rt_r),a
+        ld      a,b
+        and     15
+        ld      a,1
+        jr      z,rt_1
+        inc     a
+rt_1:   ld      (rt_nr),a
+        ld      a,(rb_c0)               ; tile columns: (c - 5) >> 1 to (c + w - 6) >> 1
+        sub     AX
+        ld      b,a
+        srl     a
+        ld      (rt_k0),a
+        ld      a,(rb_w0)
+        add     a,b
+        dec     a
+        srl     a
+        ld      (rt_k1),a
+rt_row: ld      a,(rt_r)
+        cp      11
+        ret     nc                      ; (past the arena)
+        ld      a,(rt_k0)
+        ld      (rt_k),a
+rt_col: ld      a,(rt_k)
+        cp      13
+        jr      nc,rt_nrow
+        ld      a,(rt_r)                ; k = r * 13 + column
+        ld      l,a
+        add     a,a
+        add     a,l
+        add     a,a
+        add     a,a
+        add     a,l
+        ld      hl,rt_k
+        add     a,(hl)
+        ld      e,a
+        ld      d,0
+        ld      hl,_zx_drawn
+        add     hl,de
+        ld      a,(hl)                  ; its kind (none drawn yet: floor, phase 0)
+        ld      c,0
+        cp      NONE
+        jr      z,rt_fl
+        ld      hl,_zx_dph
+        add     hl,de
+        ld      c,(hl)
+        jr      rt_kd
+rt_fl:  xor     a
+rt_kd:  ld      l,a                     ; tile_bt[kind * 4 + phase]
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        ld      b,0
+        add     hl,bc
+        ld      de,_tile_bt
+        add     hl,de
+        ld      a,(rt_r)                ; its line: 16 + r x 16 (the engine's)
+        inc     a
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      d,a
+        ld      a,(rt_k)                ; its column: 5 + k x 2
+        add     a,a
+        add     a,AX
+        ld      e,a
+        ld      a,(hl)
+        call    asm_NIRVANAP_drawT
+        ld      hl,rt_k
+        ld      a,(rt_k1)
+        cp      (hl)
+        jr      z,rt_nrow
+        inc     (hl)
+        jr      rt_col
+rt_nrow:
+        ld      hl,rt_r
+        inc     (hl)
+        ld      hl,rt_nr
+        dec     (hl)
+        jr      nz,rt_row
+        ret
+
+; rr_run: E bands (1-8) of column C from line B (even) put back. C kept.
+; The arena's columns (and a menu's rows 1-22) by the engine's tables, a run
+; cut where it crosses a row of tiles, each piece one tile's (or bare floor);
+; anything else a block at a time. IX the attribute (82 bytes a band on); the
+; alternate registers: B' a piece's bands, C' the run's left, HL' DE' a
+; tile's bytes.
+rr_run:
+        ld      a,(_zx_arena_on)
+        or      a
+        jp      z,rr_menu
+        ld      a,c
+        sub     AX
+        cp      26
+        jp      nc,rr_slow              ; (not the arena's columns)
+        ld      l,a                     ; c - 5
+        ld      a,b
+        sub     8
+        jp      c,rr_slow               ; (row 0)
+        ld      d,a                     ; y - 8: the arena's line
+        add     a,e
+        add     a,e
+        cp      177
+        jp      nc,rr_slow              ; (past its last line)
+        ld      a,e
+        exx
+        ld      c,a
+        exx
+        ld      a,l
+        and     1
+        ld      (rr_cb),a               ; the tile's column
+        srl     l                       ; the tile column
+        ld      a,d
+        and     15
+        ld      (rr_lt),a               ; the tile's line
+        ld      a,d
+        rrca
+        rrca
+        rrca
+        rrca
+        and     $0F
+        ld      h,a
+        add     a,a
+        add     a,h
+        add     a,a
+        add     a,a
+        add     a,h                     ; the tile row x 13
+        add     a,l
+        ld      (rr_k),a
+        ld      a,(_zx_floor_attr)
+        ld      (rr_fa),a
+        call    rr_at
+rr_seg: ld      a,(rr_lt)               ; a piece: to the tile's end, at most
+        rrca
+        neg
+        add     a,8
+        exx
+        cp      c
+        jr      c,rr_sn
+        ld      a,c
+rr_sn:  ld      b,a
+        neg
+        add     a,c
+        ld      c,a
+        exx
+        call    rr_kind
+        jr      z,rr_sf
+        push    hl
         push    de
-        call    under_c
+        exx
+        pop     de
+        pop     hl
+        exx
+        call    rr_tile
+        jr      rr_snx
+rr_sf:  call    rr_floor
+rr_snx: exx
+        ld      a,c
+        exx
+        or      a
+        ret     z
+        xor     a                       ; the next row of tiles, from its top
+        ld      (rr_lt),a
+        ld      a,(rr_k)
+        add     a,13
+        ld      (rr_k),a
+        jr      rr_seg
+rr_menu:
+        ld      a,b
+        cp      8
+        jp      c,rr_slow               ; (row 0)
+        ld      a,e
+        add     a,a
+        add     a,b
+        cp      185
+        jp      nc,rr_slow              ; (row 23)
+        ld      a,e
+        exx
+        ld      b,a
+        exx
+        ld      a,(_zx_scr_paper)       ; under's: the paper, its ink the same
+        ld      d,a
+        rrca
+        rrca
+        rrca
+        and     7
+        or      d
+        ld      (rr_fa),a
+        call    rr_at
+        jr      rr_floor
+
+; rr_at: IX the attribute of line B, column C in the engine's table, B made
+; the engine's line (C kept)
+rr_at:  ld      hl,deltas
+        ld      a,l
+        add     a,c
+        ld      l,a
+        ld      e,(hl)
+        ld      d,0
+        ld      a,b
+        add     a,8
+        ld      b,a
+        ld      l,a
+        ld      h,d
+        push    de
+        ld      de,attribs
+        add     hl,de
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a
+        pop     de
+        add     hl,de
+        push    hl
+        pop     ix
+        ret
+
+; rr_floor: B' bands of bare floor (rr_fa) down from engine line B, column C,
+; attributes at IX; B, IX past them
+rr_floor:
+        ld      h,bitmaps/256
+        ld      l,b
+        ld      a,(hl)
+        add     a,c
+        ld      e,a
+        inc     l
+        ld      d,(hl)
+        xor     a
+        ld      (de),a
+        inc     d
+        ld      (de),a
+        ld      a,(rr_fa)
+        ld      (ix+0),a
+        ld      de,82
+        add     ix,de
+        inc     b
+        inc     b
+        exx
+        dec     b
+        exx
+        jr      nz,rr_floor
+        ret
+
+; rr_tile: B' bands of a tile (HL' its bitmap's bytes, DE' its attributes)
+; down from engine line B, column C, attributes at IX; B, IX past them
+rr_tile:
+        ld      h,bitmaps/256
+        ld      l,b
+        ld      a,(hl)
+        add     a,c
+        ld      e,a
+        inc     l
+        ld      d,(hl)
+        exx
+        ld      a,(hl)
+        inc     hl
+        inc     hl
+        exx
+        ld      (de),a
+        inc     d
+        exx
+        ld      a,(hl)
+        inc     hl
+        inc     hl
+        exx
+        ld      (de),a
+        exx
+        ld      a,(de)
+        inc     de
+        exx
+        ld      (ix+0),a
+        ld      de,82
+        add     ix,de
+        inc     b
+        inc     b
+        exx
+        dec     b
+        exx
+        jr      nz,rr_tile
+        ret
+
+; rr_kind: tile rr_k, line rr_lt, column rr_cb, by tile_at (B, C kept)
+rr_kind:
+        push    bc
+        ld      a,(rr_k)
+        ld      e,a
+        ld      a,(rr_lt)
+        ld      b,a
+        ld      a,(rr_cb)
+        ld      c,a
+        call    tile_at
+        pop     bc
+        ret
+
+; tile_at: the arena's tile E: Z if bare floor (or none drawn yet); else HL
+; its bitmap's byte for line B (even, 0-14) of column C (0, 1), DE its
+; attribute's. Registers only: the hook (rr_run) and the program (zx_merge)
+; both use it. BC kept.
+tile_at:
+        ld      d,0
+        ld      hl,_zx_drawn
+        add     hl,de
+        ld      a,(hl)
+        inc     a
+        cp      T_FLOOR+2
+        jr      nc,ta_tile
+        xor     a
+        ret
+ta_tile:
+        dec     a
+        ld      l,a                     ; tile_bt[kind * 4 + phase]
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        push    hl
+        ld      hl,_zx_dph
+        add     hl,de
+        ld      e,(hl)
+        pop     hl
+        add     hl,de
+        ld      de,_tile_bt
+        add     hl,de
+        ld      l,(hl)
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de                   ; x48
+        ld      de,_zx_tiles
+        add     hl,de
+        ld      e,c
+        ld      d,0
+        add     hl,de                   ; its column's bytes
+        push    hl
+        ld      a,b
+        add     a,a
+        ld      e,a
+        add     hl,de
+        ex      (sp),hl                 ; (the bitmap: + line x 2)
+        ld      a,b                     ; the attribute: + 32 + 7 x the column + line / 2
+        rrca
+        add     a,32
+        ld      e,a
+        ld      a,c
+        or      a
+        jr      z,ta_0
+        ld      a,7
+        add     a,e
+        ld      e,a
+ta_0:   add     hl,de
+        ex      de,hl
+        pop     hl
+        xor     a
+        inc     a                       ; (NZ)
+        ret
+
+; rr_slow: E blocks from line B down column C, each from under (the HUD's row,
+; the walls, the panel)
+rr_slow:
+        push    de
+        call    under                   ; (BC kept)
         ld      (rb_a),a
         push    de
         call    scr
@@ -338,15 +727,10 @@ rb_put:
         ld      a,(rb_a)
         ld      (hl),a
         pop     de
-rb_next:
-        inc     c
-        dec     d
-        jr      nz,rb_col
         inc     b
         inc     b
         dec     e
-        jr      nz,rb_band
-rb_done:
+        jr      nz,rr_slow
         ret
 
 ; void zx_make_bare(uint8_t n, uint8_t f, uint8_t sh, uint8_t ink, uint8_t paper):
@@ -380,6 +764,9 @@ mb_go:
         ld      de,_zx_tiles
         add     hl,de
         push    hl                      ; the slot
+        ld      hl,$100 + PAGE_C        ; (the frames: page C's)
+        call    _zx_map1
+        ld      (mb_was),hl
         ld      a,(mb_f)
         ld      l,a
         ld      h,0
@@ -408,6 +795,9 @@ mb_go:
         call    mb_col8
         pop     hl
         ld      a,(hl)
+        call    mb_col8
+        ld      hl,(mb_was)
+        jp      _zx_map1
 mb_col8:                                ; 8 bands of A's inks (bit 0 first) into DE
         ld      l,a
         ld      h,8
@@ -571,15 +961,107 @@ mg_wide:
         ld      (mg_at),hl
         ld      a,3
         ld      (mg_line),a
-mg_go:
+mg_go:  xor     a
+        ld      (mg_k),a
+mg_col: ld      a,(mg_y)
+        sub     8
+        cp      161
+        jp      nc,mg_slow              ; (not the arena's lines: block by block)
+        ld      a,(mg_k)                ; column c + k: its 8 bands
+        ld      hl,mg_c
+        add     a,(hl)
+        ld      c,a
+        sub     AX
+        cp      26
+        jp      nc,mg_slow              ; (the wall: block by block)
+        ld      l,a
+        and     1
+        ld      (mg_cb),a               ; the tile's column
+        srl     l
+        ld      a,(mg_y)
+        sub     8
+        ld      d,a
+        and     15
+        ld      (mg_lt),a               ; the tile's line
+        ld      a,d
+        rrca
+        rrca
+        rrca
+        rrca
+        and     $0F
+        ld      h,a
+        add     a,a
+        add     a,h
+        add     a,a
+        add     a,a
+        add     a,h
+        add     a,l
+        ld      (mg_kk),a               ; the tile
         xor     a
         ld      (mg_band),a
-mg_bands:
-        xor     a
-        ld      (mg_k),a
-mg_cols:
-        ; the block: line y + band * 2, column c + k
+mg_seg: ld      a,(mg_lt)               ; a piece: to the tile's end, at most
+        rrca
+        neg
+        add     a,8
+        ld      e,a
         ld      a,(mg_band)
+        neg
+        add     a,8
+        cp      e
+        jr      c,mg_sn
+        ld      a,e
+mg_sn:  ld      (mg_cnt),a
+        ld      a,(mg_kk)
+        ld      e,a
+        ld      a,(mg_lt)
+        ld      b,a
+        ld      a,(mg_cb)
+        ld      c,a
+        call    tile_at
+        jr      z,mg_skip               ; bare floor: as made
+mg_tb:  push    hl                      ; a band of the tile's: its two bytes, its attribute
+        push    de
+        ld      a,(de)
+        ld      (mg_a),a
+        ld      d,(hl)
+        inc     hl
+        inc     hl
+        ld      e,(hl)
+        call    mg_merge
+        pop     de
+        pop     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        inc     de
+        ld      a,(mg_band)
+        inc     a
+        ld      (mg_band),a
+        ld      a,(mg_cnt)
+        dec     a
+        ld      (mg_cnt),a
+        jr      nz,mg_tb
+        jr      mg_nseg
+mg_skip:
+        ld      a,(mg_cnt)
+        ld      hl,mg_band
+        add     a,(hl)
+        ld      (hl),a
+mg_nseg:
+        ld      a,(mg_band)
+        cp      8
+        jr      nc,mg_ncol
+        xor     a                       ; the next row of tiles, from its top
+        ld      (mg_lt),a
+        ld      a,(mg_kk)
+        add     a,13
+        ld      (mg_kk),a
+        jr      mg_seg
+mg_slow:                                ; the wall's column: each block from under
+        xor     a
+        ld      (mg_band),a
+mg_sl:  ld      a,(mg_band)
         add     a,a
         ld      hl,mg_y
         add     a,(hl)
@@ -588,18 +1070,24 @@ mg_cols:
         ld      hl,mg_c
         add     a,(hl)
         ld      c,a
-        call    under_c                 ; D, E its pixels; A its attribute
+        call    under                   ; D, E its pixels; A its attribute
         ld      (mg_a),a
-        ld      a,d
-        or      e
-        jr      nz,mg_merge             ; pixels under it: not bare floor
-        ld      a,(_zx_arena_on)
-        or      a
-        jr      z,mg_next               ; (a menu: its paper, as the slot has)
-        ld      a,(_zx_floor_attr)
-        ld      hl,mg_a
+        call    mg_merge                ; (the wall is never bare floor)
+        ld      hl,mg_band
+        inc     (hl)
+        ld      a,(hl)
+        cp      8
+        jr      c,mg_sl
+mg_ncol:
+        ld      hl,mg_k
+        inc     (hl)
+        ld      a,(mg_w)
         cp      (hl)
-        jr      z,mg_next               ; bare floor: as made
+        jp      nz,mg_col
+        ret
+
+; mg_merge: block (mg_band, mg_k) of the slot merged with D, E (the pixels
+; under it) and mg_a (its attribute)
 mg_merge:
         ; the slot's two bytes: bm + band * (4 narrow, 6 wide) + k, and + line
         ld      a,(mg_band)
@@ -669,17 +1157,6 @@ mg_ao:  ld      e,a
         and     7                       ; the sprite's ink
         or      b
 mg_set: ld      (hl),a
-mg_next:
-        ld      hl,mg_k
-        inc     (hl)
-        ld      a,(mg_w)
-        cp      (hl)
-        jp      nz,mg_cols
-        ld      hl,mg_band
-        inc     (hl)
-        ld      a,(hl)
-        cp      8
-        jp      nz,mg_bands
         ret
 
 ; ---- a bomber's sprite, each drawn pass (gfx.c's spr_flush) ------------------
@@ -690,7 +1167,7 @@ mg_next:
 
         defc    FLOOR_PAPER = $20       ; (gfx.c's PAPER(G))
         defc    DQ_RING = $5F           ; (dq.asm's: the queue's page, and its
-        defc    DQ_MOVE = 232           ; bytes in use with room for a move: 5 entries)
+        defc    DQ_MOVE = 244           ; bytes in use with room for a move: 2 entries)
         defc    B_SHOWN = 0             ; its box drawn: line (even), column, width
         defc    B_BY = 1
         defc    B_BC = 2
@@ -838,229 +1315,121 @@ bp_0:   ld      (hl),c
         ld      (hl),b
         ret
 
-; The tiles to put back where the old box was, written into the queue after
-; its tail (bo_job then puts the move's head there and makes it all seen): the
-; arena's tiles the old box touched that the new box (bo_y, bo_c, bo_w_; none
-; when bo_nsh is 0) doesn't cover whole; on a menu, its paper.
-bo_tiles:
-        ld      a,(dq_head)             ; room for a move: its head and 4 tiles
+; bo_box: the move's second entry, after the queue's tail (bo_job puts its
+; head at the tail and makes both seen): the old box (line, column, width; width
+; 0 when none was shown) and the new box's width (0: hidden, bo_nsh 0); and its
+; cost for the hook's budget (bt_n, dq.asm's units): the blocks the new box
+; leaves uncovered, 2 for each column they are in, and 3. Over 16 blocks (in
+; the arena), the old box's tiles are drawn whole instead (the new width's
+; bit 7): 4 tiles' cost and 3.
+bo_box:
+        ld      a,(dq_head)             ; room for its two entries
         ld      b,a
         ld      a,(dq_tail)
         sub     b
         cp      DQ_MOVE+1
-        jr      nc,bo_tiles             ; (the frame interrupt makes it)
+        jr      nc,bo_box               ; (the frame interrupt makes it)
         ld      a,(dq_tail)
         add     a,4
-        ld      (bt_t),a
-        xor     a
+        ld      l,a
+        ld      h,DQ_RING
+        ld      a,3
         ld      (bt_n),a
         ld      a,(ix+B_SHOWN)
         or      a
-        ret     z                       ; (no old box)
-        ld      a,(ix+B_BY)
-        ld      (bt_y),a
-        ld      a,(ix+B_BC)
-        ld      (bt_c),a
-        ld      a,(ix+B_BW)
-        ld      (bt_w),a
-        ld      a,(_zx_arena_on)
-        or      a
-        jp      z,bt_menu
-        ld      a,(bt_y)                ; tile rows: (y - 8) >> 4, and the next if
-        sub     8                       ; not on one
-        ld      b,a
-        rrca
-        rrca
-        rrca
-        rrca
-        and     $0F
-        ld      (bt_r),a
-        ld      a,b
-        and     15
-        ld      a,1
-        jr      z,bt_r1
-        inc     a
-bt_r1:  ld      (bt_nr),a
-        ld      a,(bt_c)                ; tile columns: (c - 5) >> 1 to (c + w - 6) >> 1
-        sub     AX
-        ld      b,a
-        srl     a
-        ld      (bt_c0),a
-        ld      a,(bt_w)
-        add     a,b
-        dec     a
-        srl     a
-        ld      (bt_c1),a
-bt_row: ld      a,(bt_r)
-        cp      11
-        ret     nc                      ; (past the arena)
-        ld      a,(bt_c0)
-        ld      (bt_k),a
-bt_col: ld      a,(bt_k)
-        cp      13
-        jr      nc,bt_nrow
-        call    bt_one
-        ld      hl,bt_k
-        ld      a,(bt_c1)
-        cp      (hl)
-        jr      z,bt_nrow
-        inc     (hl)
-        jr      bt_col
-bt_nrow:
-        ld      hl,bt_r
-        inc     (hl)
-        ld      hl,bt_nr
-        dec     (hl)
-        jr      nz,bt_row
+        jr      nz,bx_old
+        ld      (hl),a                  ; (no old box: width 0)
+        inc     l
+        ld      (hl),a
+        inc     l
+        ld      (hl),a
         ret
-; tile (bt_r, bt_k): onto the move's, unless the new box covers it whole
-bt_one: ld      a,(bt_k)
+bx_old: ld      a,(ix+B_BY)
+        ld      (hl),a
+        inc     l
+        ld      a,(ix+B_BC)
+        ld      (hl),a
+        inc     l
+        ld      a,(ix+B_BW)
+        ld      (hl),a
+        inc     l
+        ld      c,a                     ; C: the columns with blocks to put back
         add     a,a
-        add     a,AX
-        ld      c,a                     ; its column
-        ld      a,(bt_r)
         add     a,a
         add     a,a
-        add     a,a
-        add     a,a
-        add     a,8
-        ld      b,a                     ; its first line
+        ld      (bt_n),a                ; the blocks: all of them
         ld      a,(bo_nsh)
         or      a
-        jr      z,bo_add
-        ld      a,(bo_y)
-        cp      b
-        jr      nz,bo_add
+        jr      z,bx_nw
+        ld      a,(bo_w_)
+bx_nw:  ld      (hl),a
+        or      a
+        jr      z,bx_cost               ; (hidden: all of the old box)
+        ld      a,(bo_y)                ; the bands in common: 8 - |dy| / 2
+        sub     (ix+B_BY)
+        jr      nc,bx_dy
+        neg
+bx_dy:  cp      16
+        jr      nc,bx_cost
+        rrca
+        neg
+        add     a,8
+        ld      d,a
+        ld      a,(ix+B_BC)             ; the columns in common: from max(c0, nc)
+        ld      e,a
         ld      a,(bo_c)
-        cp      c
-        jr      z,bo_cin
-        jr      nc,bo_add               ; (starts right of it)
-bo_cin: ld      hl,bo_w_
-        add     a,(hl)                  ; the new box's end
-        ld      h,a
-        ld      a,c
-        add     a,2
-        cp      h
-        jr      z,bo_none
-        jr      nc,bo_add
-bo_none:
-        ret                             ; covered: the sprite is drawn over it
-bo_add: ld      a,(bt_r)                ; k = r * 13 + column
-        ld      l,a
-        add     a,a
-        add     a,l
-        add     a,a
-        add     a,a
-        add     a,l
-        ld      hl,bt_k
+        cp      e
+        jr      c,bx_lo
+        ld      e,a
+bx_lo:  ld      a,(ix+B_BC)             ; to min(c0 + w0, nc + nw)
+        add     a,(ix+B_BW)
+        ld      b,a
+        ld      a,(bo_c)
+        ld      hl,bo_w_
         add     a,(hl)
-        ld      e,a
-        ld      d,0
-        ld      hl,_zx_drawn
-        add     hl,de
-        ld      a,(hl)                  ; its kind
-        cp      NONE
-        jr      nz,bo_kind
-        xor     a                       ; (none drawn yet: floor, phase 0)
-        ld      l,a
-        jr      bo_ph
-bo_kind:
-        push    af
-        ld      hl,_zx_dph
-        add     hl,de
-        ld      a,(hl)                  ; its phase
-        pop     hl
-        ld      l,h                     ; L: the kind
-bo_ph:  ld      h,0                     ; tile_bt[kind * 4 + phase]
-        add     hl,hl
-        add     hl,hl
-        ld      e,a
-        ld      d,0
-        add     hl,de
-        ld      de,_tile_bt
-        add     hl,de
-        ld      a,(hl)
-        ld      d,b
-        ld      e,c
+        cp      b
+        jr      c,bx_hi
+        ld      a,b
+bx_hi:  sub     e
+        jr      c,bx_cost
+        jr      z,bx_cost
         ld      b,a
         ld      a,d
-        add     a,8
-        ld      d,a                     ; the engine's line
-        ld      a,b
-; bt_put: tile A at line D, column E, the move's next
-bt_put: push    af
-        ld      a,(bt_n)
-        cp      4
-        jr      nc,bt_full              ; (a box touches 4 at most)
-        inc     a
-        ld      (bt_n),a
-        ld      a,(bt_t)
-        ld      l,a
-        add     a,4
-        ld      (bt_t),a
-        ld      h,DQ_RING
-        pop     af
-        ld      (hl),a
-        inc     l
-        ld      (hl),d
-        inc     l
-        ld      (hl),e
-        ret
-bt_full:
-        pop     af
-        ret
-; a menu: its paper over the old box, unless the new one is the same
-bt_menu:
-        ld      a,(bt_y)
         cp      8
-        ret     c                       ; (row 0: never)
-        ld      a,(bo_nsh)
+        jr      nz,bx_m0
+        ld      a,c                     ; (the same lines: those columns have none)
+        sub     b
+        ld      c,a
+bx_m0:  ld      a,(bt_n)
+bx_m:   sub     d
+        djnz    bx_m
+        ld      (bt_n),a
+bx_cost:
+        ld      a,(_zx_arena_on)
         or      a
-        jr      z,bm_go
-        ld      a,(bo_y)
-        ld      hl,bt_y
-        cp      (hl)
-        jr      nz,bm_go
-        ld      a,(bo_c)
-        ld      hl,bt_c
-        cp      (hl)
-        jr      nz,bm_go
-        ld      a,(bo_w_)
-        ld      hl,bt_w
-        cp      (hl)
-        ret     z
-bm_go:  ld      a,(_zx_scr_paper)       ; the paper tile's attributes
-        ld      hl,bm_paper
-        cp      (hl)
-        jr      z,bm_same
+        jr      z,bx_c
+        ld      a,(bt_n)
+        cp      17
+        jr      c,bx_c
+        ld      a,(dq_tail)             ; most of it: the arena's tiles, whole
+        add     a,7
+        ld      l,a
+        ld      h,DQ_RING
+        set     7,(hl)
+        ld      a,4*9+3
+        ld      (bt_n),a
+        ret
+bx_c:   ld      a,c                     ; + 2 a column, + 3
+        add     a,a
+        add     a,3
+        ld      hl,bt_n
+        add     a,(hl)
         ld      (hl),a
-        ld      hl,_zx_tiles+TS_PAPER*48+32
-        ld      b,16
-bm_f:   ld      (hl),a
-        inc     hl
-        djnz    bm_f
-bm_same:
-        ld      a,(bt_y)
-        add     a,8
-        ld      d,a
-        ld      a,(bt_c)
-        ld      e,a
-        ld      a,TS_PAPER
-        call    bt_put
-        ld      a,(bt_w)
-        cp      3
-        ret     nz
-        ld      a,(bt_y)
-        add     a,8
-        ld      d,a
-        ld      a,(bt_c)
-        inc     a
-        ld      e,a
-        ld      a,TS_PAPER
-        jp      bt_put
+        ret
 
-; the move's head at the tail (D 0, E the sprite, A its tiles), then all of it
-; seen by the frame interrupt at once; the sprite waits for it (zx_dq_pend)
+; the move's head at the tail (A its cost, D 0, E the sprite), then both its
+; entries seen by the frame interrupt at once; the sprite waits for it
+; (zx_dq_pend)
 bo_job: call    bo_de
         ld      hl,_zx_dq_pend
         add     hl,de
@@ -1074,7 +1443,8 @@ bo_job: call    bo_de
         ld      (hl),0
         inc     l
         ld      (hl),e
-        ld      a,(bt_t)
+        ld      a,(dq_tail)
+        add     a,8
         ld      (dq_tail),a             ; all of it seen at once
         ret
 
@@ -1305,7 +1675,7 @@ bo_tile:
         call    bo_pend
         ld      a,1
         ld      (bo_nsh),a
-        call    bo_tiles
+        call    bo_box
         call    bo_job
         ld      (ix+B_SHOWN),1
         ld      a,(bo_y)
@@ -1325,7 +1695,7 @@ bo_hide:
         ld      (bo_nsh),a
         ld      bc,0                    ; line 0: nowhere
         call    bo_pend
-        call    bo_tiles
+        call    bo_box
         call    bo_job
         ld      (ix+B_SHOWN),0
         jr      bo_out
@@ -1365,6 +1735,97 @@ sf_at:  push    hl
         pop     bc
         pop     hl
         ret
+
+; void gfx_tile(uint8_t c, uint8_t r, uint8_t tile) (gfx.h): the arena's
+; tile c, r drawn as `tile`: in zx_drawn and zx_dph (its phase now), queued
+; for the frame interrupt, the bombers over it told (sprites_over), and on
+; the animation list if its kind animates and it isn't there yet
+        defc    ANIM_MAX = 48           ; (gfx.c's)
+_gfx_tile:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)                  ; c
+        inc     hl
+        ld      b,(hl)                  ; r
+        inc     hl
+        ld      a,(hl)
+        ld      (gt_t),a                ; the tile
+        ld      a,b                     ; k = r * 13 + c
+        add     a,a
+        add     a,b
+        add     a,a
+        add     a,a
+        add     a,b
+        add     a,c
+        ld      e,a
+        ld      d,0
+        ld      hl,_zx_drawn
+        add     hl,de
+        ld      a,(gt_t)
+        ld      (hl),a
+        ld      a,(_frame_count)        ; its phase: (jiffies >> 3) & 3
+        rrca
+        rrca
+        rrca
+        and     3
+        ld      (gt_ph),a
+        ld      hl,_zx_dph
+        add     hl,de
+        ld      (hl),a
+        push    bc
+        ld      a,(gt_t)                ; animated, not on the list, room: on it
+        ld      l,a
+        ld      h,0
+        ld      bc,_zx_anim_flag
+        add     hl,bc
+        ld      a,(hl)
+        or      a
+        jr      z,gt_q
+        ld      hl,_zx_anim_in
+        add     hl,de
+        ld      a,(hl)
+        or      a
+        jr      nz,gt_q
+        ld      a,(_zx_anim_n)
+        cp      ANIM_MAX
+        jr      nc,gt_q
+        ld      (hl),1
+        ld      c,a
+        ld      b,0
+        ld      hl,_zx_anim_k
+        add     hl,bc
+        ld      (hl),e
+        inc     a
+        ld      (_zx_anim_n),a
+gt_q:   pop     bc
+        ld      a,(gt_t)                ; tile_bt[tile * 4 + phase]
+        add     a,a
+        add     a,a
+        ld      hl,gt_ph
+        add     a,(hl)
+        ld      e,a
+        ld      d,0
+        ld      hl,_tile_bt
+        add     hl,de
+        ld      a,b                     ; its first line: (1 + 2r) x 8
+        add     a,a
+        inc     a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      b,a
+        add     a,8
+        ld      d,a                     ; (the engine's)
+        ld      a,c                     ; its column: 5 + 2c
+        add     a,a
+        add     a,AX
+        ld      c,a
+        ld      e,a
+        ld      a,(hl)
+        push    bc
+        call    dq_put
+        pop     bc
+        jr      so_go
 
 ; void zx_sprites_over(uint8_t col, uint8_t row): a tile drawn at (col, row)
 ; (character units, 2x2): the bombers whose boxes it touches take what's
@@ -1461,6 +1922,9 @@ an_i:   ld      e,a
         or      a
         jr      nz,an_lives
 an_drop:                                ; not animated now: the last in its place
+        ld      hl,_zx_anim_in
+        add     hl,bc
+        ld      (hl),0
         ld      hl,_zx_anim_n
         dec     (hl)
         ld      a,(hl)
@@ -1479,6 +1943,8 @@ an_lives:
         cp      (hl)
         jr      z,an_next
         ld      (hl),a                  ; this phase now
+        ld      a,e
+        ld      (an_kind),a
         ld      a,e                     ; t * 4 + ph: its tile
         add     a,a
         add     a,a
@@ -1513,8 +1979,15 @@ an_dv:  add     a,a
         add     a,a
         add     a,8
         ld      d,a                     ; the engine's line
+        ld      hl,(an_kind)            ; (its kind: only the attributes change?)
+        ld      h,0
+        push    de
+        ld      de,_tile_anim_attr
+        add     hl,de
+        pop     de
+        ld      c,(hl)
         pop     af
-        call    dq_put
+        call    dq_putc
         pop     de
         ld      c,e
         ld      a,d
@@ -1536,6 +2009,9 @@ an_out: ld      hl,_zx_anim_i
 
         SECTION bss_user
 an_ph:  defs    1
+an_kind: defs   1
+gt_t:   defs    1                       ; (gfx_tile's)
+gt_ph:  defs    1
 an_left: defs   1
 an_cnt: defs    1
 an_kp:  defs    2
@@ -1547,17 +2023,7 @@ bo_w_:  defs    1
 bo_bb:  defs    1
 bo_rb:  defs    1                       ; its image made again this pass
 bo_nsh: defs    1                       ; shown at its new box (not hidden)
-bt_y:   defs    1
-bt_c:   defs    1
-bt_w:   defs    1
-bt_r:   defs    1
-bt_nr:  defs    1
-bt_c0:  defs    1
-bt_c1:  defs    1
-bt_k:   defs    1
-bm_paper: defs  1
-bt_t:   defs    1                       ; the move's next tile entry, and how many
-bt_n:   defs    1
+bt_n:   defs    1                       ; a move's cost
 w_sx:   defs    1                       ; what the bomber is wanted as
 w_sy:   defs    1
 w_fr:   defs    1
@@ -1578,6 +2044,10 @@ mg_at:  defs    2
 mg_line: defs   1
 mg_band: defs   1
 mg_k:   defs    1
+mg_cb:  defs    1
+mg_lt:  defs    1
+mg_kk:  defs    1
+mg_cnt: defs    1
 mg_a:   defs    1
 mg_has: defs    1
 rb_y0:  defs    1
@@ -1587,6 +2057,15 @@ rb_ny:  defs    1
 rb_nc:  defs    1
 rb_nw:  defs    1
 rb_a:   defs    1
+rr_cb:  defs    1                       ; (rr_run's)
+rt_r:   defs    1                       ; (rb_tiles')
+rt_nr:  defs    1
+rt_k0:  defs    1
+rt_k1:  defs    1
+rt_k:   defs    1
+rr_lt:  defs    1
+rr_k:   defs    1
+rr_fa:  defs    1
 mb_n:   defs    1
 mb_f:   defs    1
 mb_sh:  defs    1

@@ -72,7 +72,6 @@ uint16_t zx_map1(uint16_t want) ZX_FASTCALL;
 
 /* sprite.asm */
 uint8_t zx_under(uint8_t y, uint8_t c, uint8_t *b);
-void zx_restore_box(uint8_t y0, uint8_t c0, uint8_t w0, uint8_t ny, uint8_t nc, uint8_t nw);
 void zx_make_bare(uint8_t n, uint8_t f, uint8_t sh, uint8_t ink, uint8_t paper);
 void zx_merge(uint8_t n, uint8_t y, uint8_t c, uint8_t w);
 void zx_bomber(uint8_t n) ZX_FASTCALL;

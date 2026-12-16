@@ -35,6 +35,10 @@ void plat_seats(uint8_t me, uint8_t moved);
 #define SEATS_STATIC static
 #endif
 SEATS_STATIC uint8_t disp_x[SEATS], disp_y[SEATS], die_t[SEATS];
+#ifdef PLAT_MAP_SPAN
+extern uint8_t net_mlo, net_mhi;        /* (net.c) */
+extern uint8_t map_end;                 /* (the platform's map_next stops there) */
+#endif
 static uint8_t was_alive;
 static uint8_t my_warp, sent_x, sent_y, sent_d, pend_left;
 static uint16_t sent_t, bump_t;
@@ -239,8 +243,29 @@ void play_state(void)
 #ifdef PLAT_MAP_NEXT
     /* the platform finds the tiles that differ (an 8088's repe cmpsb); the
      * row follows t up, with no division (a 6502's is slow) */
+#ifdef PLAT_MAP_SPAN
+    /* (and from net_mlo up to net_mhi only: what the commits touched, and
+     * our bomb; all of it when drawn[] has holes) */
+    if (scan) {
+        net_mlo = 0;
+        net_mhi = TILES;
+    }
+    if (pend_tile != NONE) {
+        if (pend_tile < net_mlo)
+            net_mlo = pend_tile;
+        if (pend_tile >= net_mhi)
+            net_mhi = pend_tile + 1;
+    }
+    map_end = net_mhi;
+    t = net_mlo;
+    net_mlo = TILES;
+    net_mhi = 0;
+    if (scan || net_map || pend_tile != NONE)
+        for (r = rb = 0; (t = map_next(st + OFF_MAP, drawn, t)) < TILES; ++t) {
+#else
     if (scan || net_map || pend_tile != NONE)
         for (t = r = rb = 0; (t = map_next(st + OFF_MAP, drawn, t)) < TILES; ++t) {
+#endif
             while (t >= (uint8_t)(rb + ARENA_W)) {
                 rb += ARENA_W;
                 ++r;
@@ -294,6 +319,11 @@ void play_state(void)
     stats_draw(0);
 }
 
+#ifdef PLAT_WALK_ASM
+/* (the platform walks the jiffies in asm: try_dirs below, plat_steps times;
+ * tools/movetest/pwparity.c checks the two agree) */
+uint8_t plat_walk(uint8_t lv);
+#else
 /* The stick to a direction; on a diagonal, the turn first (the way we
  * aren't going), and if that's walled, on as we were. */
 static uint8_t try_dirs(uint8_t lv)
@@ -337,6 +367,7 @@ static uint8_t try_dirs(uint8_t lv)
     mv_acc = acc;
     return mv_step(b, lv);
 }
+#endif
 
 /* (cc65 stacks every argument but the last, so these take one; play_frame
  * runs every jiffy, four seats each time) */
@@ -379,6 +410,8 @@ void play_frame(void)
         /* NIO calls can span display frames; walk in logical 60Hz steps. */
         while (steps--)
             moved |= try_dirs(PL(my_seat, P_SPEED));
+#elif defined(PLAT_WALK_ASM)
+        moved = plat_walk(PL(my_seat, P_SPEED));
 #elif defined(PLAT_STEPS)
         for (t = 0; t < plat_steps; ++t)
             moved |= try_dirs(PL(my_seat, P_SPEED));

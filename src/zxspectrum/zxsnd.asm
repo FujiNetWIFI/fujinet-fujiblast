@@ -447,9 +447,9 @@ beep_frame:
         ld      hl,(_zs_vp+2)           ; the effects' voice only
         ld      a,h
         or      l
-        ld      a,4                     ; (the draw queue: 4 tiles a frame, 3 while
+        ld      a,32                    ; (the draw queue: 32 units a frame, 24 while
         jr      z,bf_q                  ; there are bursts)
-        dec     a
+        ld      a,24
 bf_q:   ld      (dq_budget),a
         ld      a,h
         or      l
@@ -495,11 +495,11 @@ bp_play:
         ld      a,h
         or      l
         ret     z                       ; (a rest)
-        ld      a,(dq_left)             ; (the queue's tiles left this frame: none, short)
-        or      a
+        ld      a,(dq_left)             ; (the queue's units left this frame: under a
+        cp      8                       ; tile's, short)
         ld      de,BEEP_T/45
         ld      b,BEEP_T/220
-        jr      nz,bp_long
+        jr      nc,bp_long
         ld      de,BEEP_SHORT/45
         ld      b,BEEP_SHORT/220
 bp_long:

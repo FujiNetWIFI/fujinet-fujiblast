@@ -308,6 +308,7 @@ PUBLIC delay_128k
 PUBLIC race_raster
 PUBLIC attribs
 PUBLIC deltas
+PUBLIC bitmaps
 
 main_engine:
 ; preserve all registers

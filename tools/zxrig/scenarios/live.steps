@@ -8,7 +8,14 @@ type " "
 wait "ROOM" 60
 dump
 wait "2:" 150
-sleep 40
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+sleep 12
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+sleep 28
 dump
 peek @_zx_passes@ 2
 peek @_zx_late@ 2

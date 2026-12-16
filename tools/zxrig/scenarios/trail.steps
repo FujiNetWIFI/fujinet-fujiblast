@@ -1,0 +1,14 @@
+; The trail check: scene 5 built with TEST_ARG=2 (make zxspectrum TEST_SCENE=5
+; TEST_ARG=2): every 60 passes, the arena's blocks outside the sprites against
+; the map (test.c's trail_check). zx_trail_bad must stay 0.
+; timeout 400
+boot
+wait "ANN" 90
+sleep 90
+dump
+peek @_zx_trail_bad@ 2
+peek @_zx_trail_runs@ 2
+peek @_zx_passes@ 2
+peek @_zx_trail_log@ 64
+peek @_zx_trail_spr@ 18
+pass

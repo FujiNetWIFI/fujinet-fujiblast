@@ -12,7 +12,8 @@
 
         SECTION code_user
 
-        PUBLIC  _nst_frame, _map_next, _nst_send
+        PUBLIC  _nst_frame, _map_next, _nst_send, _map_end, _net_patch
+        EXTERN  _stage, _span_lo, _span_hi, _stage_map, _stage_mlo, _stage_mhi
         EXTERN  _ns_obuf, _ns_olen, _ns_oover, _nst_put
         EXTERN  _ns_refill, _ns_rbuf, _ns_rlen, _ns_rpos, _ns_dlen, _ns_drem, _ns_dzero, _ns_dbad
         EXTERN  _nst_buf, _nst_taken
@@ -147,7 +148,9 @@ fe_2:   ld      e,a
 fe_bad: ld      b,255
         ret
 
-; uint8_t map_next(const uint8_t *map, const uint8_t *drawn, uint8_t from)
+; uint8_t map_next(const uint8_t *map, const uint8_t *drawn, uint8_t from):
+; the first tile from `from` up to map_end (play.c's, PLAT_MAP_SPAN) whose map
+; entry differs from what is drawn, or TILES
 _map_next:
         ld      hl,2
         add     hl,sp
@@ -159,6 +162,11 @@ _map_next:
         inc     hl
         ld      b,(hl)                  ; BC: drawn
         inc     hl
+        ld      a,(_map_end)
+        sub     (hl)                    ; the tiles to look at
+        jr      c,mn_none
+        jr      z,mn_none
+        push    af
         ld      a,(hl)                  ; from
         ld      l,a
         ld      h,0
@@ -167,22 +175,119 @@ _map_next:
         ld      l,a
         ld      h,0
         add     hl,bc                   ; HL: drawn + from
-        ld      c,a
-mn_l:   ld      a,c
-        cp      TILES
-        jr      nc,mn_none
-        ld      a,(de)
+        pop     bc                      ; B: how many
+mn_l:   ld      a,(de)
         cp      (hl)
         jr      nz,mn_at
         inc     de
         inc     hl
-        inc     c
-        jr      mn_l
-mn_at:  ld      l,c
-        ret
+        djnz    mn_l
 mn_none:
         ld      l,TILES
         ret
+mn_at:  ld      a,(_map_end)            ; the tile: map_end - B
+        sub     b
+        ld      l,a
+        ret
+
+        SECTION data_user
+_map_end:       defb    TILES           ; (play.c sets it each time)
+        SECTION bss_user
+np_n:           defs    1               ; (net_patch's)
+        SECTION code_user
+
+; void net_patch(uint8_t n): net.c's CS_PATCH (PLAT_PATCH_ASM): nst_buf[1..n)
+; as patches (an offset, a length, the bytes) into stage, the commit's span
+; (span_lo, span_hi) widened over each, and the map's (stage_map; stage_mlo,
+; stage_mhi its tiles) where one touches it. One that runs past the frame or
+; the state ends it, as the C's.
+        defc    STATE_SIZE = 247        ; (proto.h's)
+        defc    OFF_MAP = 88
+_net_patch:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        ld      (np_n),a
+        ld      c,1                     ; p
+np_l:   ld      a,(np_n)                ; p + 2 <= n
+        ld      b,a
+        ld      a,c
+        add     a,2
+        cp      b
+        jr      z,np_ok
+        ret     nc
+np_ok:  ld      b,0
+        ld      hl,_nst_buf
+        add     hl,bc
+        ld      e,(hl)                  ; off
+        inc     hl
+        ld      d,(hl)                  ; len
+        inc     hl                      ; HL: its bytes
+        add     a,d                     ; the next p: p + 2 + len (<= n)
+        ret     c
+        ld      c,a
+        ld      a,(np_n)
+        cp      c
+        ret     c
+        ld      a,e                     ; off + len <= STATE_SIZE
+        add     a,d
+        ret     c
+        cp      STATE_SIZE+1
+        ret     nc
+        ld      b,a                     ; B: off + len
+        ld      a,(_span_hi)
+        cp      b
+        jr      nc,np_h
+        ld      a,b
+        ld      (_span_hi),a
+np_h:   ld      a,(_span_lo)
+        cp      e
+        jr      c,np_lo
+        ld      a,e
+        ld      (_span_lo),a
+np_lo:  ld      a,b                     ; on the map? off < OFF_MAP + TILES, off + len > OFF_MAP
+        cp      OFF_MAP+1
+        jr      c,np_cp
+        ld      a,e
+        cp      OFF_MAP+TILES
+        jr      nc,np_cp
+        ld      a,1
+        ld      (_stage_map),a
+        ld      a,e                     ; its first tile: off - OFF_MAP, at least 0
+        sub     OFF_MAP
+        jr      nc,np_m0
+        xor     a
+np_m0:  push    hl
+        ld      hl,_stage_mlo
+        cp      (hl)
+        jr      nc,np_m1
+        ld      (hl),a
+np_m1:  ld      a,b                     ; its end: off + len - OFF_MAP, at most TILES
+        sub     OFF_MAP
+        cp      TILES+1
+        jr      c,np_m2
+        ld      a,TILES
+np_m2:  ld      hl,_stage_mhi
+        cp      (hl)
+        jr      c,np_m3
+        jr      z,np_m3
+        ld      (hl),a
+np_m3:  pop     hl
+np_cp:  ld      a,d                     ; the bytes: stage + off
+        or      a
+        jr      z,np_l
+        push    bc
+        ld      c,d
+        ld      b,0
+        ld      d,b
+        push    hl
+        ld      hl,_stage
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        ldir
+        pop     bc
+        jr      np_l
 
 ; void nst_send(uint8_t type, const uint8_t *p, uint8_t n): a frame put
 ; (net.c's send, PLAT_SEND_ASM): COBS of the type, the payload and their

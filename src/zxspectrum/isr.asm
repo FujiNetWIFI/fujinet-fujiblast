@@ -28,11 +28,14 @@
         EXTERN  asm_NIRVANAP_drawW, asm_NIRVANAP_drawTW
         EXTERN  _zx_frame_hook, dq_drain, kb_frame
         EXTERN  race_raster, deltas
-        PUBLIC  _race_raster, _deltas
+        PUBLIC  _race_raster, _deltas, _nv_spr0, _nv_drawW
 
-; (the engine's attribute table and column offsets, under C's names: gfx.c)
+; (the engine's attribute table and column offsets, under C's names: gfx.c;
+; its sprites' records and its wide draw: test.c's trail check)
         defc    _race_raster = race_raster
         defc    _deltas = deltas
+        defc    _nv_spr0 = main_engine + 14
+        defc    _nv_drawW = asm_NIRVANAP_drawW
 
 ; a sprite's record in the engine's interrupt routine: ld de,(col, lin); ld a,
 ; tile; call drawW or drawTW (+4 for every sprite but the first: the first

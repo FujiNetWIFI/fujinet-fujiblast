@@ -412,7 +412,7 @@ An MMC3 image (mapper 4, 128K PRG, 16K CHR-RAM, 8K WRAM) that the FujiNet NES ca
 
 ## The ZX Spectrum
 
-A tape for the FujiNet ZX Spectrum card, which its CONFIG boots (48K, 128K, +2, +2A, +3): z88dk with zsdcc (`make zxspectrum`). Powered by NIRVANA+: the NIRVANA+ ENGINE by Einar Saukas, 8x2 multicolour in rows 1-22, the Adam's layout, the bombers its sprites; the arena's tiles and the sprites' moves drawn in its interrupt hook. Cold code in the card's RAM, AY music and sound (beeper effects on a bare 48K), the hot paths in Z80 assembly; about 14 passes a second in live play. All of it in [docs/zxspectrum.md](docs/zxspectrum.md).
+A tape for the FujiNet ZX Spectrum card, which its CONFIG boots (48K, 128K, +2, +2A, +3): z88dk with zsdcc (`make zxspectrum`). Powered by NIRVANA+: the NIRVANA+ ENGINE by Einar Saukas, 8x2 multicolour in rows 1-22, the Adam's layout, the bombers its sprites; the arena's tiles and the sprites' moves drawn in its interrupt hook. Cold code in the card's RAM, AY music and sound (beeper effects on a bare 48K), the hot paths in Z80 assembly; about 10 passes a second in live play (a round with three bots). All of it in [docs/zxspectrum.md](docs/zxspectrum.md).
 
 ## Testing
 
@@ -678,4 +678,4 @@ tools/zxrig/run.sh game r2r/zxspectrum/fujiblst.tap --model spec128   # tools/zx
 tools/zxrig/play.sh [--model DRIVER] [--live]                          # play it in a MAME window: the private server's house bots, or the live server
 ```
 
-- The scenarios: `live`, `walk`, `game`, `menus`, `cut`, `drop`, `burst`, `sound`, `titlesnd`, `title`, `scene`, `engine` (docs/zxspectrum.md). The guard fails a frame where the engine's interrupt didn't run exactly once.
+- The scenarios: `live`, `walk`, `game`, `menus`, `cut`, `drop`, `burst`, `sound`, `titlesnd`, `title`, `scene`, `trail`, `merge`, `engine` (docs/zxspectrum.md). The guard fails a frame where the engine's interrupt didn't run exactly once.

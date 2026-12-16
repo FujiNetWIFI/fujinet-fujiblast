@@ -8,25 +8,33 @@
 ; The queue is a ring of 4-byte entries filling page 5Fh (BASIC's, under the
 ; program at 6000h: free once the program runs), so an entry is H 5Fh, L its
 ; offset. An entry is a tile (A tile, D the engine's line: screen line + 8, E
-; column) or the head of a sprite's move: D 0, E the sprite, A how many tiles
-; follow, the tiles its old place showed. A move is done in one frame or not
-; started: the sprite's record (dq_pr) into the engine, then its tiles. So no
-; frame shows a sprite at its old place over the tiles put back, or half
-; moved. (sprite.asm writes a move's entries past the tail, then moves the
-; tail: the hook never sees half of one.)
+; column; then 0, or 1 for its attributes only: an animation that changes
+; only them) or the head of a sprite's move: A its cost, D 0, E the sprite; then
+; an entry with its old box (line, column, width) and the new box's width.
+; A move is done in one frame or not started: the sprite's record (dq_pr)
+; into the engine, then the blocks of its old box the new one doesn't cover
+; put back (sprite.asm's rb_move). So no frame shows a sprite at its old
+; place over what was put back, or half moved. (sprite.asm writes a move's
+; entries past the tail, then moves the tail: the hook never sees half of
+; one.)
 ;
-; At most DQ_BUDGET tiles a frame (~7K T of the ~13.5K between interrupts).
+; The budget is in units of ~200 T: a tile 9, a move its blocks, 2 for each
+; column, and 3 (sprite.asm's bo_box). At most DQ_BUDGET a frame (~6.5K T of
+; the ~14.3K the hook has); a move dearer than that goes in a frame of its own.
 
         SECTION code_user
 
-        PUBLIC  dq_drain, dq_put, _zx_dq_tile, _zx_dq_wait
+        PUBLIC  dq_drain, dq_put, dq_putc, _zx_dq_tile, _zx_dq_wait
         PUBLIC  _zx_dq_pend, dq_pr, dq_head, dq_tail, dq_budget, dq_left
-        EXTERN  asm_NIRVANAP_drawT, main_engine
+        EXTERN  asm_NIRVANAP_drawT, main_engine, rb_move, rr_at, _zx_tiles
+        EXTERN  rb_y0, rb_c0, rb_w0, rb_ny, rb_nc, rb_nw
 
         defc    DQ_RING = $5F           ; the ring's page
         defc    DQ_FULL = 252           ; bytes in use when full (63 entries)
-        defc    DQ_BUDGET = 4           ; tiles a frame (3 while a 48K's beeper bursts:
+        defc    DQ_BUDGET = 32          ; units a frame (24 while a 48K's beeper bursts:
                                         ; zxsnd.asm sets dq_budget)
+        defc    DQ_TILE = 9             ; a tile's
+        defc    DQ_ATTR = 5             ; a tile's attributes only
         defc    SPR0 = main_engine + 14 ; (isr.asm's: a sprite's record)
 
 ; ---- the hook's side ------------------------------------------------------
@@ -45,15 +53,98 @@ dd_l:   ld      a,(dq_head)
         dec     l
         or      a
         jr      z,dd_move
-        ld      a,(dq_left)             ; a tile
+        inc     l                       ; a tile, or its attributes
+        inc     l
+        inc     l
+        ld      a,(hl)
+        dec     l
+        dec     l
+        dec     l
         or      a
-        ret     z
-        dec     a
+        ld      a,(dq_left)
+        jr      nz,dd_at
+        sub     DQ_TILE
+        ret     c
         ld      (dq_left),a
         call    dd_draw
-        jr      dd_l
+        jp      dd_l
+dd_at:  sub     DQ_ATTR
+        ret     c
+        ld      (dq_left),a
+        ld      a,(hl)                  ; its 16 attributes, 8 a column
+        inc     l
+        ld      d,(hl)
+        inc     l
+        ld      e,(hl)
+        ld      hl,dq_head
+        inc     (hl)
+        inc     (hl)
+        inc     (hl)
+        inc     (hl)
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      b,h
+        ld      c,l
+        add     hl,hl
+        add     hl,bc                   ; x48
+        ld      bc,_zx_tiles+32
+        add     hl,bc
+        ex      de,hl                   ; DE: the attributes
+        ld      a,h
+        sub     8
+        ld      b,a                     ; the screen's line
+        ld      c,l                     ; the column
+        call    da_col
+        inc     c
+        call    da_col
+        jp      dd_l
+; da_col: 8 attributes from DE down column C from line B (DE past them; B, C kept)
+da_col: push    bc
+        push    de
+        call    rr_at                   ; (sprite.asm's: IX the first)
+        pop     de
+        push    ix
+        pop     hl
+        ld      bc,82
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        add     hl,bc
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        pop     bc
+        ret
 dd_move:
-        ld      b,(hl)                  ; its tiles
+        ld      b,(hl)                  ; its cost
         ld      a,(dq_budget)
         ld      c,a
         ld      a,(dq_left)
@@ -68,25 +159,44 @@ dd_le:  ld      (dq_left),a
         inc     l
         inc     l
         ld      a,(hl)                  ; the sprite
-        push    bc
+        push    af
         call    dd_record
-        pop     bc
-        ld      hl,dq_head
+        pop     af
+        ld      c,a                     ; the new box: its record's column and line
+        add     a,a
+        add     a,a
+        add     a,c
+        ld      e,a
+        ld      d,0
+        ld      hl,dq_pr
+        add     hl,de
         ld      a,(hl)
+        ld      (rb_nc),a
+        inc     hl
+        ld      a,(hl)
+        sub     8
+        ld      (rb_ny),a
+        ld      a,(dq_head)             ; the old box: the next entry
         add     a,4
-        ld      (hl),a
-dd_tiles:
-        ld      a,b
-        or      a
-        jr      z,dd_l
-        push    bc
-        ld      a,(dq_head)
         ld      l,a
         ld      h,DQ_RING
-        call    dd_draw
-        pop     bc
-        dec     b
-        jr      dd_tiles
+        ld      a,(hl)
+        ld      (rb_y0),a
+        inc     l
+        ld      a,(hl)
+        ld      (rb_c0),a
+        inc     l
+        ld      a,(hl)
+        ld      (rb_w0),a
+        inc     l
+        ld      a,(hl)
+        ld      (rb_nw),a
+        ld      hl,dq_head
+        ld      a,(hl)
+        add     a,8
+        ld      (hl),a
+        call    rb_move
+        jp      dd_l
 
 ; dd_draw: the tile at entry HL drawn; the head past it
 dd_draw:
@@ -139,6 +249,8 @@ dd_record:
 
 ; dq_put: a tile (A tile, D line, E column) on the queue, waiting for room
 dq_put:
+        ld      c,0
+dq_putc:                                ; (C: 0 a whole tile, 1 its attributes only)
         push    af
 dp_wait:
         ld      a,(dq_head)
@@ -156,6 +268,8 @@ dp_wait:
         ld      (hl),d
         inc     l
         ld      (hl),e
+        inc     l
+        ld      (hl),c
         ld      a,(dq_tail)
         add     a,4
         ld      (dq_tail),a             ; (the hook sees it whole)

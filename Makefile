@@ -706,7 +706,7 @@ gen/atari7800/music.s: tools/mkmus_atari.py tools/mus.py music/play.txt
 # with the engine at DB09h in the same block, then the FAR pages: menus.c and
 # screens.c (page A), appkey.c and the logo (page B), the sprites' frames
 # shifted (page C), compiled to run at
-# 1000h, where the card's window shows them from its RAM (src/zxspectrum/
+# 1000h (a TEST_SCENE build's scenes, test.c, in page B too), where the card's window shows them from its RAM (src/zxspectrum/
 # zxboot.asm loads them at start-up; their entry points are stubs,
 # tools/zx/mkfar.py). Their constants stay resident: the pages pass each
 # other strings. fujinet-lib is fujinet-lib with the card's target
@@ -726,8 +726,21 @@ ZX_PAGE_B := 0xD1
 ZX_FAR_A := title name_entry table_list tick pressed centre message wait_enter wait_state wait_frame \
             results_enter results_frame
 ZX_FAR_B := appkey_load appkey_save_name appkey_save_room appkey_clear_room
-CFLAGS_EXTRA_ZXSPECTRUM += -compiler=sdcc -SO3 -DPLAT_MUSIC -DPLAT_EX_ASM -DPLAT_STEPS -DMOVE_EVERY=6 -DPLAT_COMMIT_SPAN -DPLAT_MAP_NEXT -DPLAT_FAST_SEAT -DPLAT_SEATS_ASM -DPLAT_SEND_ASM -DPLAT_MV_ASM \
-                           -DZX_FAR_PAGES=3 -DTUNE_HZ=110838UL \
+# test.c: page B's in a normal build (test_check is empty there); a TEST_SCENE
+# build's scenes (and the trail check) get page D of their own
+ifneq ($(TEST_SCENE),)
+  ZX_TEST_SEG := FARD
+  ZX_TEST_STUBS := --page 0xD3 test_check
+  ZX_PAGES := FARA,FARB,FARC,FARD
+  ZX_NPAGES := 4
+else
+  ZX_TEST_SEG := FARB
+  ZX_FAR_B += test_check
+  ZX_PAGES := FARA,FARB,FARC
+  ZX_NPAGES := 3
+endif
+CFLAGS_EXTRA_ZXSPECTRUM += -compiler=sdcc -SO3 -DPLAT_MUSIC -DPLAT_NO_TEST -DPLAT_EX_ASM -DPLAT_STEPS -DMOVE_EVERY=6 -DPLAT_COMMIT_SPAN -DPLAT_MAP_NEXT -DPLAT_MAP_SPAN -DPLAT_FAST_SEAT -DPLAT_SEATS_ASM -DPLAT_SEND_ASM -DPLAT_MV_ASM -DPLAT_WALK_ASM -DPLAT_PATCH_ASM \
+                           -DTUNE_HZ=110838UL \
                            -DQUIT_HINT='"\"BREAK: CONFIG\""' -DQUIT_ROOMS -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' \
                            -DHINT_LR='"\"(O/P)\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN ENTER\""' \
                            -DHINT_LEAVE='"\"BREAK: LEAVE   M: SOUND\""' -DTITLE_CREDIT='"\"POWERED BY NIRVANA+\""'
@@ -743,11 +756,12 @@ endif
 ZXOBJ = build/$(PRODUCT)/zxspectrum
 $(ZXOBJ)/src/menus.o $(ZXOBJ)/src/screens.o: CFLAGS += --codeseg=FARA $(foreach f,$(ZX_FAR_A),-D$(f)=$(f)_far)
 $(ZXOBJ)/src/appkey.o: CFLAGS += --codeseg=FARB $(foreach f,$(ZX_FAR_B),-D$(f)=$(f)_far)
+$(ZXOBJ)/src/test.o: CFLAGS += --codeseg=$(ZX_TEST_SEG) -Dtest_check=test_check_far
 $(ZXOBJ)/gen/zxspectrum/gfxlogo.o: CFLAGS += --constseg=FARB
 $(ZXOBJ)/gen/zxspectrum/gfxshift.o: CFLAGS += --constseg=FARC
 
 zxspectrum/r2r-post::
-	python3 tools/zx/mktap.py r2r/zxspectrum $(PRODUCT) r2r/zxspectrum/$(PRODUCT).tap --pages FARA,FARB,FARC
+	python3 tools/zx/mktap.py r2r/zxspectrum $(PRODUCT) r2r/zxspectrum/$(PRODUCT).tap --pages $(ZX_PAGES)
 
 build/fnlib-zx/fujinet-zxspectrum.lib: tools/z80/mkfnlib.sh $(wildcard $(FNLIB_ZX)/common/*.c $(FNLIB_ZX)/bus/zxspectrum/* $(FNLIB_ZX)/bus/fujimail/* $(FNLIB_ZX)/bus/fujiversal/* $(FNLIB_ZX)/include/*.h)
 	tools/z80/mkfnlib.sh $(FNLIB_ZX) build/fnlib-zx zxspectrum
@@ -765,9 +779,10 @@ gen/zxspectrum/music.asm: tools/mkmus_zx.py tools/mus.py music/play.txt
 	@mkdir -p gen/zxspectrum
 	$(PYTHON) tools/mkmus_zx.py music/play.txt gen/zxspectrum
 
-gen/zxspectrum/farstubs.asm: tools/zx/mkfar.py Makefile
+gen/zxspectrum/farstubs.asm: tools/zx/mkfar.py Makefile FORCE
 	@mkdir -p gen/zxspectrum
-	$(PYTHON) tools/zx/mkfar.py $@ --page $(ZX_PAGE_A) $(ZX_FAR_A) --page $(ZX_PAGE_B) $(ZX_FAR_B)
+	$(PYTHON) tools/zx/mkfar.py $@.new --count $(ZX_NPAGES) --page $(ZX_PAGE_A) $(ZX_FAR_A) --page $(ZX_PAGE_B) $(ZX_FAR_B) $(ZX_TEST_STUBS)
+	@cmp -s $@.new $@ && rm $@.new || mv $@.new $@
 
 gen/zxspectrum/gfxdata.c gen/zxspectrum/gfxdata.h gen/zxspectrum/gfxcodes.h gen/zxspectrum/gfxlogo.c gen/zxspectrum/gfxshift.c&: tools/mkgfx_zx.py tools/drawart_zx.py tools/drawart_cga.py tools/artlayout.py gfx/namco.bin gfx/zx/tiles.png gfx/zx/sprites.png gfx/zx/logo.png gfx/zx/cells.png
 	@mkdir -p gen/zxspectrum

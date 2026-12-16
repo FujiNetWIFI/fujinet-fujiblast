@@ -28,9 +28,7 @@
 #include "zx.h"
 #include "fujinet-zxspectrum.h"
 
-#ifndef ZX_FAR_PAGES
-#define ZX_FAR_PAGES 0                  /* the Makefile says how many the tape has */
-#endif
+extern const uint8_t zx_far_pages;     /* the tape's (gen/zxspectrum/farstubs.asm) */
 #define STEPS_MAX 8                     /* jiffies a pass stands for, at most (a stall: let go): the game keeps time down to 7.5 passes a second */
 
 uint16_t frame_count;
@@ -59,7 +57,7 @@ static void boot_pages(void)
 {
     uint8_t i;
     memset((void *)0x5800, 0, 768);
-    for (i = 0; i < ZX_FAR_PAGES; ++i) {
+    for (i = 0; i < zx_far_pages; ++i) {
         if (!zx_load_block((void *)0x4000, 4096)) {
             z80_outp(0xFE, 2);
             for (;;)

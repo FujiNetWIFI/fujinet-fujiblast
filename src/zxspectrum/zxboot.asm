@@ -23,6 +23,8 @@
         org     $1000
         SECTION FARC
         org     $1000
+        SECTION FARD                    ; (a TEST_SCENE build's test.c)
+        org     $1000
 
         SECTION code_user
 

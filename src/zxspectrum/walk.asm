@@ -4,14 +4,19 @@
 ;
 ;   uint8_t mv_step(uint8_t d, uint8_t lv)   one jiffy toward d (NONE: still)
 ;                                            at speed level lv: 1 if it moved
+;   uint8_t plat_walk(uint8_t lv)            play.c's walking (PLAT_WALK_ASM):
+;                                            plat_steps jiffies of try_dirs, the
+;                                            stick (inp_dir) to a direction; 1 if
+;                                            any moved (tools/movetest/pwparity.c)
 ;
 ; zsdcc's call: arguments pushed right to left, a byte as one byte; the result
 ; in L; IX and IY kept.
 
         SECTION code_user
 
-        PUBLIC  _mv_step
+        PUBLIC  _mv_step, _plat_walk
         EXTERN  _mv_x, _mv_y, _mv_dir, _mv_acc, _mv_bump, _pend_tile, _st
+        EXTERN  _inp_dir, _plat_steps
 
         defc    NONE = $FF
         defc    DIR_RIGHT = 1           ; (proto.h)
@@ -27,6 +32,94 @@
         defc    LANE = 6
         defc    SPEED_BASE = 16
         defc    SPEED_STEP = 4
+
+; plat_walk: play.c's loop of try_dirs: on a diagonal, the turn first (the
+; way we aren't going), and if that's walled, on as we were
+_plat_walk:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        ld      (pw_lv),a
+        xor     a
+        ld      (pw_moved),a
+        ld      a,(_plat_steps)
+        or      a
+        jr      z,pw_done
+        ld      (pw_n),a
+pw_l:   call    pw_try
+        ld      a,l
+        ld      hl,pw_moved
+        or      (hl)
+        ld      (hl),a
+        ld      hl,pw_n
+        dec     (hl)
+        jr      nz,pw_l
+pw_done:
+        ld      a,(pw_moved)
+        ld      l,a
+        ret
+pw_try: ld      a,(_inp_dir)            ; v: up, else down; h: left, else right
+        ld      c,a
+        ld      d,NONE
+        bit     0,c
+        jr      z,pw_dn
+        ld      d,0                     ; (DIR_UP)
+        jr      pw_hz
+pw_dn:  bit     1,c
+        jr      z,pw_hz
+        ld      d,DIR_DOWN
+pw_hz:  ld      e,NONE
+        bit     2,c
+        jr      z,pw_rt
+        ld      e,DIR_LEFT
+        jr      pw_ax
+pw_rt:  bit     3,c
+        jr      z,pw_ax
+        ld      e,DIR_RIGHT
+pw_ax:  ld      a,e
+        cp      NONE
+        jr      z,pw_v                  ; no h: v (or NONE)
+        ld      a,d
+        cp      NONE
+        jr      z,pw_h                  ; no v: h
+        ld      a,(_mv_dir)             ; a diagonal: going left or right, v first
+        and     1
+        jr      nz,pw_two
+        ld      a,d                     ; (going up or down: h first)
+        ld      d,e
+        ld      e,a
+pw_two: ld      a,(_mv_x)
+        ld      (pw_x),a
+        ld      a,(_mv_y)
+        ld      (pw_y),a
+        ld      a,(_mv_acc)
+        ld      (pw_acc),a
+        push    de
+        ld      a,d
+        call    pw_step
+        pop     de
+        ld      a,l
+        or      a
+        ret     nz
+        ld      a,(pw_x)
+        ld      (_mv_x),a
+        ld      a,(pw_y)
+        ld      (_mv_y),a
+        ld      a,(pw_acc)
+        ld      (_mv_acc),a
+        ld      a,e
+        jr      pw_step
+pw_v:   ld      a,d
+        jr      pw_step
+pw_h:   ld      a,e
+pw_step:                                ; mv_step(A, lv)
+        ld      l,a
+        ld      a,(pw_lv)
+        ld      h,a
+        push    hl
+        call    _mv_step
+        pop     bc
+        ret
 
 _mv_step:
         ld      hl,2
@@ -271,6 +364,12 @@ wk_tile:
         ret
 
         SECTION bss_user
+pw_lv:  defs    1                       ; (plat_walk's)
+pw_moved: defs  1
+pw_n:   defs    1
+pw_x:   defs    1
+pw_y:   defs    1
+pw_acc: defs    1
 ms_n:   defs    1
 ms_moved: defs  1
 us_off: defs    1

@@ -135,9 +135,55 @@ k_plain:
 k_caps: defm    0, "ZXCV", "ASDFG", "QWERT", $1B, 0, 0, 0, 0, 8, 0, 0, 0, 0, "POIUY", 13, "LKJH"
         defm    $1B, 0, "MNB"
 
-; kb_frame: the frame interrupt's (every register may change)
+; kb_frame: the frame interrupt's (every register may change). The scan's
+; results stand while the eight half-rows and the joystick read as they did
+; last frame: all keys up is one read of all the rows at once.
 kb_frame:
-        call    _kb_scan
+        xor     a                       ; every half-row at once: any key down?
+        in      a,($FE)
+        or      $E0
+        inc     a
+        jr      nz,kr_rows
+        ld      hl,kb_raw+9             ; all up: a change if they weren't last frame
+        ld      d,(hl)
+        ld      (hl),a
+        ld      hl,kb_raw+8
+        ld      a,d
+        or      a
+        jr      z,kr_j
+        ld      hl,kb_raw               ; (the rows as all up, for the next key down)
+        ld      b,8
+kr_up:  ld      (hl),$1F
+        inc     hl
+        djnz    kr_up
+        jr      kr_j
+kr_rows:
+        ld      hl,kb_raw+9
+        ld      (hl),1
+        ld      hl,kb_raw
+        ld      bc,$FEFE
+        ld      d,0
+kr_l:   in      a,(c)
+        and     $1F
+        cp      (hl)
+        jr      z,kr_s
+        ld      (hl),a
+        inc     d
+kr_s:   inc     hl
+        rlc     b
+        jr      c,kr_l
+kr_j:   ld      a,(_kb_kempston)        ; HL: the joystick's
+        or      a
+        jr      z,kr_k
+        in      a,($1F)
+        cp      (hl)
+        jr      z,kr_k
+        ld      (hl),a
+        inc     d
+kr_k:   ld      a,d
+        or      a
+        call    nz,_kb_scan
+kf_go:
         ld      hl,kf_btn               ; the button: a press is its going down
         ld      a,(_kb_btn)
         cp      (hl)
@@ -167,6 +213,11 @@ kf_held:
         ld      hl,_kb_kseq
         inc     (hl)
         ret
+
+        SECTION data_user
+kb_raw:         defb    $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, 1
+                                        ; the half-rows as last read, the
+                                        ; joystick, and 0 when all were up
 
         SECTION bss_user
 _kb_bseq:       defs    1

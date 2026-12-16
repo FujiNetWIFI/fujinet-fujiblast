@@ -80,7 +80,7 @@ uint8_t zx_scr_paper = MENU_PAPER;      /* a blank block's (no art): the screen'
 #define scr_paper zx_scr_paper
 
 /* (sprite.asm's copy of the slots' place) */
-typedef char ts_slot0_is_38[TS_SLOT0 == 38 && TS_PAPER == 50 ? 1 : -1];
+typedef char ts_slot0_is_38[TS_SLOT0 == 38 ? 1 : -1];
 
 /* ---- the screen ------------------------------------------------------------- */
 
@@ -221,17 +221,19 @@ void gfx_clear_row(uint8_t row)
  * timer): each group a cell apart from the next, across the screen. */
 void gfx_big_line(uint8_t row, const char *s, const uint8_t *colour)
 {
-    uint8_t i, a4[4];
+    uint8_t i, a4[4], col = 4, made = 0xFF, ok = row ? 0 : hud_ok, r = zx_row(row), *hc = hud_c;
+    char *hs = hud_s;
     const Pal *p = &pal[row_pal[row]];
-    if (row)
-        hud_ok = 0;
-    for (i = 0; i < 20; ++i) {
-        if (hud_ok && hud_s[i] == s[i] && hud_c[i] == colour[i])
+    for (i = 0; i < 20; ++i, ++col, ++s, ++colour, ++hs, ++hc) {
+        if (i && !(i & 3))
+            ++col;                      /* (a cell between the groups) */
+        if (ok && *hs == *s && *hc == *colour)
             continue;
-        attrs4(a4, p, colour[i]);
-        put_char(zx_row(row), 4 + i + (i >> 2), s[i], a4);
-        hud_s[i] = s[i];
-        hud_c[i] = colour[i];
+        if (*colour != made)
+            attrs4(a4, p, made = *colour);
+        put_char(r, col, *s, a4);
+        *hs = *s;
+        *hc = *colour;
     }
     hud_ok = !row;
 }
@@ -298,25 +300,13 @@ uint8_t zx_floor_attr;                  /* the bare floor's attribute (sprite.as
 #define drawn zx_drawn
 #define dph   zx_dph
 uint8_t zx_anim_flag[N_TILEKINDS];
-#define ANIM_MAX 48
+#define ANIM_MAX 48                     /* (sprite.asm's too) */
 uint8_t zx_anim_k[ANIM_MAX], zx_anim_n, zx_anim_i;  /* the tiles that animate (some may not, now) */
+uint8_t zx_anim_in[ARENA_W * ARENA_H];  /* 1: on that list (sprite.asm's anim_step takes it off) */
 #define anim_flag zx_anim_flag
 #define anim_k    zx_anim_k
 #define anim_n    zx_anim_n
 #define anim_i    zx_anim_i
-
-/* tile k drawn as kind t: on the list if it animates */
-static void anim_note(uint8_t k, uint8_t t)
-{
-    uint8_t i;
-    if (!anim_flag[t])
-        return;
-    for (i = 0; i < anim_n; ++i)
-        if (anim_k[i] == k)
-            return;
-    if (anim_n < ANIM_MAX)
-        anim_k[anim_n++] = k;
-}
 
 #define FRAMES()   (*(volatile uint16_t *)&frame_count)
 
@@ -330,6 +320,7 @@ void gfx_arena(void)
                        || tile_bt[i][0] != tile_bt[i][3];
     memset(drawn, NONE, sizeof(drawn));
     memset(dph, 0, sizeof(dph));
+    memset(zx_anim_in, 0, sizeof(zx_anim_in));
     anim_n = anim_i = 0;
     arena_on = 1;
     zx_floor_attr = zx_tiles[(uint16_t)tile_bt[T_FLOOR][0] * 48 + 32];
@@ -352,15 +343,8 @@ static void put_tile(uint8_t c, uint8_t r, uint8_t tile, uint8_t ph)
     zx_dq_tile(tile_bt[tile][ph], NV_LIN(r), c);
 }
 
-void gfx_tile(uint8_t c, uint8_t r, uint8_t tile)
-{
-    uint8_t k = r * ARENA_W + c, ph = (FRAMES() >> 3) & 3;
-    drawn[k] = tile;
-    dph[k] = ph;
-    put_tile(AX + c * 2, AY + r * 2, tile, ph);
-    sprites_over(AX + c * 2, AY + r * 2);
-    anim_note(k, tile);
-}
+/* gfx_tile: sprite.asm's (the tile queued, the bombers over it told, on the
+ * animation list if it animates: anim_k, zx_anim_in, ANIM_MAX there too) */
 
 void gfx_bomb_at(uint8_t hx, uint8_t hy, uint8_t dud)
 {
@@ -466,13 +450,14 @@ static void make(uint8_t n, uint8_t f, uint8_t sh, uint8_t s, uint8_t y, uint8_t
 }
 
 /* The big bomber (the round's winner): 4 tiles of the frame doubled, at a
- * character's place. */
+ * character's place. (The frames are FAR page C's: mapped while it's made.) */
 static void big_draw(uint8_t f, uint8_t s, uint8_t y, uint8_t c)
 {
     uint8_t q, l, x, *t, bit, band, inkb;
     const uint8_t *src = spr_bits[f];
-    uint16_t v, d;
+    uint16_t v, d, was;
     zx_dq_wait();                       /* (no paper queued over it) */
+    was = zx_map1(0x100 | ZX_PAGE_C);
     for (q = 0; q < 4; ++q) {
         t = zx_tiles + (uint16_t)(TS_BIG0 + q) * 48;
         for (l = 0; l < 16; ++l) {
@@ -492,6 +477,7 @@ static void big_draw(uint8_t f, uint8_t s, uint8_t y, uint8_t c)
         }
         nv_tile(TS_BIG0 + q, (y >> 3) + (q >> 1) * 2, c + (q & 1) * 2);
     }
+    zx_map1(was);
 }
 
 static void big_clear(uint8_t y, uint8_t c)

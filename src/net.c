@@ -25,16 +25,30 @@
 extern uint8_t plat_steps;
 #endif
 
+#ifdef PLAT_PATCH_ASM
+/* (the platform applies a frame of patches in its own asm, net_patch: the
+ * CS_PATCH loop below, with these) */
+#define NET_STATIC
+void net_patch(uint8_t n);
+#else
+#define NET_STATIC static
+#endif
 uint8_t st[STATE_SIZE];
-static uint8_t stage[STATE_SIZE];
+NET_STATIC uint8_t stage[STATE_SIZE];
 uint8_t tables[MAX_TABLES][TABLE_REC];
 uint8_t net_err, net_heard;
 uint8_t net_map;                /* a commit since play_state looked changed the map */
-static uint8_t stage_map;       /* a patch to the staged state touched the map */
+NET_STATIC uint8_t stage_map;   /* a patch to the staged state touched the map */
 #ifdef PLAT_COMMIT_SPAN
 /* (a slow CPU: a commit copies only what the patches since the last one
  * touched, not all 247 bytes; st and stage are the same outside it) */
-static uint8_t span_lo, span_hi = STATE_SIZE;
+NET_STATIC uint8_t span_lo, span_hi = STATE_SIZE;
+#endif
+#ifdef PLAT_MAP_SPAN
+/* (play_state looks only at the map's tiles the commits since it last
+ * looked touched: net_mlo up to net_mhi) */
+uint8_t net_mlo, net_mhi = TILES;
+NET_STATIC uint8_t stage_mlo = TILES, stage_mhi;
 #endif
 
 static uint8_t link, joined, seq, credited, resync_hold, resync_owed;
@@ -178,6 +192,11 @@ uint8_t net_poll(void)
         }
         switch (nst_buf[0]) {
         case CS_PATCH:
+#ifdef PLAT_PATCH_ASM
+            net_patch(n);
+            (void)off;
+            (void)p;
+#else
             for (p = 1; p + 2 <= n; p += len) {
                 off = nst_buf[p];
                 len = nst_buf[p + 1];
@@ -191,9 +210,17 @@ uint8_t net_poll(void)
                 if (off + len > span_hi)
                     span_hi = off + len;
 #endif
-                if (off < OFF_MAP + TILES && off + len > OFF_MAP)
+                if (off < OFF_MAP + TILES && off + len > OFF_MAP) {
                     stage_map = 1;
+#ifdef PLAT_MAP_SPAN
+                    if (off < OFF_MAP + stage_mlo)
+                        stage_mlo = off > OFF_MAP ? off - OFF_MAP : 0;
+                    if (off + len > OFF_MAP + stage_mhi)
+                        stage_mhi = off + len < OFF_MAP + TILES ? off + len - OFF_MAP : TILES;
+#endif
+                }
             }
+#endif
             break;
         case CS_COMMIT:
             if (joined) {
@@ -207,6 +234,14 @@ uint8_t net_poll(void)
 #endif
                 net_map |= stage_map;
                 stage_map = 0;
+#ifdef PLAT_MAP_SPAN
+                if (stage_mlo < net_mlo)
+                    net_mlo = stage_mlo;
+                if (stage_mhi > net_mhi)
+                    net_mhi = stage_mhi;
+                stage_mlo = TILES;
+                stage_mhi = 0;
+#endif
                 net_heard = 1;
                 r = NET_STATE;
             }

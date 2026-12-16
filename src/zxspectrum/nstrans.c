@@ -150,7 +150,6 @@ static void step_in(void)
 {
     uint8_t r;
     uint16_t k;
-    volatile uint8_t *s;
 
     if (state != T_IDLE) {
         r = collect();
@@ -180,9 +179,8 @@ static void step_in(void)
                 k = MB_RXLEN_LO | (uint16_t)MB_RXLEN_HI << 8;
                 if (k > RMAX)
                     k = RMAX;
-                s = MB_REPLY;
-                for (rlen = 0; rlen < k; ++rlen)
-                    rbuf[rlen] = s[rlen];
+                memcpy(rbuf, (const void *)MB_REPLY, k);
+                rlen = k;
                 rpos = 0;
             } else {
                 garbled = 1;                /* the bytes are gone: the credit goes short */

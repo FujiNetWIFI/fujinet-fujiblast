@@ -1,0 +1,12 @@
+; The merge check: scene 5 built with TEST_ARG=4 (make zxspectrum TEST_SCENE=5
+; TEST_ARG=4): sprite.asm's zx_merge against the merge block by block, at
+; boxes all over a map of every tile kind (test.c's merge_check), before the
+; scene starts. zx_merge_bad must be 0; zx_merge_runs ~2,800.
+; timeout 400
+boot
+wait "ANN" 300
+dump
+peek @_zx_merge_bad@ 2
+peek @_zx_merge_runs@ 2
+peek @_zx_merge_log@ 36
+pass
