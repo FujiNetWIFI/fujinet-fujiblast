@@ -1,0 +1,16 @@
+; The server's bytes in bursts (tools/rigs/burstproxy.py, every 250 ms), as
+; over the internet: the decoder busy many frames running; the round plays on
+; timeout 300
+; realtime
+; server 3
+; proxy burst 250
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "2:" 150
+sleep 30
+dump
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+pass

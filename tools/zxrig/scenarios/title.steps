@@ -1,0 +1,7 @@
+; The tape boots from CONFIG: the title, then the name (no name appkey: it asks)
+; timeout 150
+boot
+wait "PRESS FIRE" 90
+sleep 3
+dump
+pass

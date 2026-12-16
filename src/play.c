@@ -26,7 +26,16 @@ static uint8_t turn_stick, turn_priority;
 
 static uint8_t drawn[TILES];            /* the tile on screen (NONE: redraw) */
 static uint8_t mov_on[MOVERS], mov_hx[MOVERS], mov_hy[MOVERS];
-static uint8_t disp_x[SEATS], disp_y[SEATS], die_t[SEATS], was_alive;
+#ifdef PLAT_SEATS_ASM
+/* (the platform lays the seats out in its own asm, plat_seats: play_frame's
+ * loop below, which reads and keeps these) */
+#define SEATS_STATIC
+void plat_seats(uint8_t me, uint8_t moved);
+#else
+#define SEATS_STATIC static
+#endif
+SEATS_STATIC uint8_t disp_x[SEATS], disp_y[SEATS], die_t[SEATS];
+static uint8_t was_alive;
 static uint8_t my_warp, sent_x, sent_y, sent_d, pend_left;
 static uint16_t sent_t, bump_t;
 static uint8_t hud_timer, hud_alive, hud_wins[SEATS], stats[5], last_phase;
@@ -34,6 +43,16 @@ static uint8_t scan;                    /* drawn[] has holes: compare all the ti
 
 #ifdef PLAT_SEATS_WHEN_DRAWN
 extern uint8_t plat_will_draw;          /* the platform: this pass will be drawn */
+#endif
+#ifdef PLAT_STEPS
+/* (a platform that can't afford a pass a jiffy, the ZX Spectrum's under its
+ * multicolour engine: each pass stands for plat_steps jiffies, the walking
+ * stepped that many times, the counters a pass keeps that much further on) */
+extern uint8_t plat_steps;
+#define DIE_TICK(s) (die_t[s] += plat_steps)
+#define TOWARD_STEP (3 * plat_steps)    /* (another player's glide: 3 units a jiffy) */
+#else
+#define DIE_TICK(s) (++die_t[s])
 #endif
 
 #ifndef MOVE_EVERY
@@ -323,7 +342,7 @@ static uint8_t try_dirs(uint8_t lv)
  * runs every jiffy, four seats each time) */
 static const uint8_t fr_base[4] = { FR_UP0, FR_RIGHT0, FR_DOWN0, FR_LEFT0 };
 static const uint8_t fr_walk[4] = { 0, 1, 0, 2 };
-static uint8_t walk_f;                  /* this jiffy's walking frame, 0-2 */
+SEATS_STATIC uint8_t walk_f;            /* this jiffy's walking frame, 0-2 */
 #define FRAME_OF(dir, moving) (fr_base[(dir) & 3] + ((moving) ? walk_f : 0))
 
 #ifndef TOWARD_STEP
@@ -359,6 +378,9 @@ void play_frame(void)
         amiga_perf_steps(requested, steps);
         /* NIO calls can span display frames; walk in logical 60Hz steps. */
         while (steps--)
+            moved |= try_dirs(PL(my_seat, P_SPEED));
+#elif defined(PLAT_STEPS)
+        for (t = 0; t < plat_steps; ++t)
             moved |= try_dirs(PL(my_seat, P_SPEED));
 #else
         moved = try_dirs(PL(my_seat, P_SPEED));
@@ -397,7 +419,16 @@ void play_frame(void)
             net_move(mv_x, mv_y, d, my_warp);
         }
     }
+#ifdef PLAT_STEPS
+    t = 0;                              /* (the count its own statement: zsdcc -SO3 drops a store */
+    if (pend_tile != NONE && pend_left) {       /* made inside an if's test, net.c) */
+        pend_left = pend_left > plat_steps ? pend_left - plat_steps : 0;
+        t = !pend_left;
+    }
+    if (t) {
+#else
     if (pend_tile != NONE && pend_left && !--pend_left) {
+#endif
         drawn[pend_tile] = NONE;        /* never came: off again at the next state */
         pend_tile = NONE;
         scan = 1;
@@ -410,11 +441,15 @@ void play_frame(void)
     if (!plat_will_draw) {
         for (s = 0; s < SEATS; ++s)
             if (die_t[s] && die_t[s] < 48)
-                ++die_t[s];
+                DIE_TICK(s);
         return;
     }
 #endif
     walk_f = fr_walk[((uint8_t)frame_count >> 3) & 3];
+#ifdef PLAT_SEATS_ASM
+    plat_seats(me, moved);
+    (void)pl;
+#else
     for (s = 0; s < SEATS; ++s) {
         if (!INPLAY(s)) {
             spr_hide(s);
@@ -423,7 +458,7 @@ void play_frame(void)
         if (!ALIVE(s)) {
             if (die_t[s] && die_t[s] < 48) {
                 spr_arena(s, disp_x[s], disp_y[s], FR_DIE0 + die_t[s] / 12, s);
-                ++die_t[s];
+                DIE_TICK(s);
             } else {
                 spr_hide(s);
             }
@@ -448,4 +483,5 @@ void play_frame(void)
             spr_arena(s, disp_x[s], disp_y[s], FRAME_OF(d, d & P_DIR_MOVING), s);
         }
     }
+#endif
 }

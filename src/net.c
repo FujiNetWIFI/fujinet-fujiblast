@@ -20,6 +20,10 @@
 #define ASK_AGAIN  60           /* HELLO unanswered: again (the first after the
                                  * link opens can be lost while FujiNet dials) */
 #define RESYNC_GAP 30           /* frames between RESYNCs */
+#ifdef PLAT_STEPS
+/* (a pass stands for plat_steps jiffies: play.c's PLAT_STEPS) */
+extern uint8_t plat_steps;
+#endif
 
 uint8_t st[STATE_SIZE];
 static uint8_t stage[STATE_SIZE];
@@ -45,6 +49,11 @@ static uint8_t q_ask;           /* division in a pass: cc65's is slow) */
 
 const uint8_t seat_off[SEATS] = { 0, PLAYER_SIZE, 2 * PLAYER_SIZE, 3 * PLAYER_SIZE };
 const uint8_t seat_bit[SEATS] = { 1, 2, 4, 8 };
+#ifdef PLAT_SEND_ASM
+/* (the platform's asm builds the same frame, as nst_put would take it) */
+void nst_send(uint8_t type, const uint8_t *p, uint8_t n);
+#define send(type, p, n) nst_send(type, p, n)
+#else
 static uint8_t raw[24];
 
 /* a + b, mod 255, with no division (256 is 1, mod 255) */
@@ -82,6 +91,7 @@ static void send(uint8_t type, const uint8_t *p, uint8_t n)
     }
     nst_put(0);
 }
+#endif
 
 static void send_credit(void)
 {
@@ -234,13 +244,26 @@ uint8_t net_poll(void)
         send_credit();
     if (nst_garbled())
         resync();
+#ifdef PLAT_STEPS
+    /* (each += its own statement: zsdcc -SO3 drops the store of one made
+     * inside the if's test) */
+    quiet += plat_steps;
+    q_ping += plat_steps;
+    if (q_ping >= PING_EVERY) {
+#else
     ++quiet;
     if (++q_ping == PING_EVERY) {
+#endif
         q_ping = 0;
         send_credit();
         send(SC_PING, 0, 0);
     }
+#ifdef PLAT_STEPS
+    q_ask += plat_steps;
+    if (q_ask >= ASK_AGAIN) {
+#else
     if (++q_ask == ASK_AGAIN) {
+#endif
         q_ask = 0;
         if (joined && !net_heard)
             hello_frame();

@@ -1,0 +1,16 @@
+; A live game on the private server against 3 bots: the title, the room, a round
+; timeout 420
+; realtime
+; server 3
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "ROOM" 60
+dump
+wait "2:" 150
+sleep 40
+dump
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+pass

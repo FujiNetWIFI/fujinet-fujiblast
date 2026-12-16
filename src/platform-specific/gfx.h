@@ -100,4 +100,16 @@ void spr_hide(uint8_t n);
 void spr_hide_all(void);
 void spr_flush(void);          /* draw them as set (frame_wait does) */
 
+#ifdef __SPECTRUM__
+/* The Spectrum's sets the bomber's wants itself too (src/zxspectrum/gfx.c):
+ * its multicolour engine leaves the game a fifth of the frame, too little
+ * for a call of five arguments for each seat every jiffy. 40, 8: the
+ * arena's first pixel and line. (Here at the end: Open Watcom's code for
+ * the PC changes with the line numbers above.) */
+extern uint8_t zx_son[], zx_sx[], zx_sy[], zx_sfr[], zx_sseat[], zx_sbig[];
+#define spr_arena(n, x, y, frame, seat) \
+    (zx_son[n] = 1, zx_sx[n] = 40 + (x), zx_sy[n] = 8 + (y), zx_sfr[n] = (frame), zx_sseat[n] = (seat) & 3, \
+     zx_sbig[n] = 0)
+#endif
+
 #endif

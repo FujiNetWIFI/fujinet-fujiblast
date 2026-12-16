@@ -18,7 +18,10 @@ typedef struct {
     uint8_t f, a;
 } Note;
 
-#define HZ(f)  ((uint16_t)(111861UL / (f)))
+#ifndef TUNE_HZ
+#define TUNE_HZ 111861UL        /* (a platform with another clock says its own) */
+#endif
+#define HZ(f)  ((uint16_t)(TUNE_HZ / (f)))
 #define NOISE(c) (0x8000 | (c))
 #define END    { 0, 0, 0 }
 

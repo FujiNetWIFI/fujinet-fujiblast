@@ -22,9 +22,10 @@ FujiBlast is a bomb-maze game for two to four players over FujiNet. It runs on:
 - the Sega Master System, with the FujiNet SMS cartridge;
 - the Heathkit H89, under CP/M or HDOS;
 - the RCA Studio II, with the FujiNet cartridge (protocol 2);
-- the Tesla PMD 85 (models 1, 2, 2A and 3), with the FujiNet on its Becker port, in mono or colour (ColorACE, RGBM), with a MIF 85 for music — [build and run](docs/pmd85.md).
+- the Tesla PMD 85 (models 1, 2, 2A and 3), with the FujiNet on its Becker port, in mono or colour (ColorACE, RGBM), with a MIF 85 for music — [build and run](docs/pmd85.md);
+- the ZX Spectrum (48K, 128K, +2, +2A and +3), with the FujiNet ZX Spectrum card, in NIRVANA+ multicolour, with AY music (beeper effects on a bare 48K) — [build and run](docs/zxspectrum.md).
 
-All are played with a joystick (the Intellivision's hand controller, the Arcadia's disc, the Astrocade's handle, the Channel F's hand controller, the ColecoVision's stick, the 7800's, the 5200's; the Studio II's keypads); the Amiga, the Apple, the PC, the Adam and the MSX take the keyboard too, and the Odyssey 2's keyboard types a name. The PMD 85 is played on its keyboard.
+All are played with a joystick (the Intellivision's hand controller, the Arcadia's disc, the Astrocade's handle, the Channel F's hand controller, the ColecoVision's stick, the 7800's, the 5200's; the Studio II's keypads); the Amiga, the Apple, the PC, the Adam and the MSX take the keyboard too, and the Odyssey 2's keyboard types a name. The PMD 85 is played on its keyboard, the ZX Spectrum on its keyboard or a Kempston joystick.
 
 ## How to play
 
@@ -146,6 +147,10 @@ make pmd85             # r2r/pmd85/fujiblst.rmm: the FujiNet module (docs/pmd85.
 
 ```
 make nes               # r2r/nes/fujiblst.nes (the lib: tools/nes/mkfnlib.sh ~/Workspace/fujinet-lib-experimental build/fnlib-nes, its add-nes branch)
+```
+
+```
+make zxspectrum        # r2r/zxspectrum/fujiblst.tap (the lib: tools/z80/mkfnlib.sh ~/Workspace/fnlib-zx build/fnlib-zx zxspectrum; z88dk from defoogi, m4 on the host; docs/zxspectrum.md)
 ```
 
 `make intv` builds IntyBASIC 1.5 from `~/Workspace/IntyBASIC` (`IB_SRC`) and needs `as1600` on the PATH. The art is `gfx/intv/*.png` (drawn by `tools/drawart_intv.py`, converted by `tools/mkgfx_intv.py`); the sounds are the Mockingboard's tables (`tools/mksnd_intv.py`).
@@ -405,6 +410,10 @@ An MMC3 image (mapper 4, 128K PRG, 16K CHR-RAM, 8K WRAM) that the FujiNet NES ca
 - **Speed:** the 1802 has about 1,300 instructions a frame once the display has taken its DMA. The game logic runs 60 times a second (a slow pass makes up to 8 jiffies); in MAME against three bots, about 23 passes a second, each drawn. The walker matches `src/move.c` jiffy for jiffy (`tools/s2sim/walkparity.py`: 937 jiffies, none differ).
 - **Not done:** a real console and cartridge (none exists yet), the Go Studio II desktop, CONFIG booting it from TNFS.
 
+## The ZX Spectrum
+
+A tape for the FujiNet ZX Spectrum card, which its CONFIG boots (48K, 128K, +2, +2A, +3): z88dk with zsdcc (`make zxspectrum`). Powered by NIRVANA+: the NIRVANA+ ENGINE by Einar Saukas, 8x2 multicolour in rows 1-22, the Adam's layout, the bombers its sprites; the arena's tiles and the sprites' moves drawn in its interrupt hook. Cold code in the card's RAM, AY music and sound (beeper effects on a bare 48K), the hot paths in Z80 assembly; about 14 passes a second in live play. All of it in [docs/zxspectrum.md](docs/zxspectrum.md).
+
 ## Testing
 
 ```
@@ -661,3 +670,11 @@ tools/smssim/rig.sh tools/smssim/scenes/game.txt OUT         # live: server, bot
 ```
 
 - `smssim.py` is M.U.L.E.'s (its `test` scene command is not used: the scene is the build's `TEST_SCENE`). The scenes in `tools/smssim/scenes` are the NES's: `game.txt` (`sms_passes` / `sms_skip` give the draw rate: 600 passes a 600 frames, about half made up without drawing, ~31 drawn a second), `cut.txt` (`ROOM=tcp://127.0.0.1:9911/?table=dev1 EXTRA="python3 tools/rigs/cutproxy.py 9911 9910 62"`: the seat is back in 2 s), `nolobby.txt` (`NAME= ROOM=`: the name wheel), `sound.txt`, `music.txt` (live; `psglog FILE` logs every PSG write with the game frame, `python3 tools/smssim/psgdec.py FILE` compares it with `tools/mus.py`: kick gap 48, the M cycle).
+
+For the ZX Spectrum (MAME with the FujiNet card, a private fujinet-pc and server; `make zxspectrum TEST_SCENE=n` builds an offline scene in, as everywhere):
+
+```
+tools/zxrig/run.sh game r2r/zxspectrum/fujiblst.tap --model spec128   # tools/zxrig/scenarios/game.steps; models: spectrum, spec128, specpls2, specpl2a, specpls3
+```
+
+- The scenarios: `live`, `walk`, `game`, `menus`, `cut`, `drop`, `burst`, `sound`, `titlesnd`, `title`, `scene`, `engine` (docs/zxspectrum.md). The guard fails a frame where the engine's interrupt didn't run exactly once.

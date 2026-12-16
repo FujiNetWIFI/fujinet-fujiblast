@@ -61,6 +61,8 @@ static uint8_t walkable(uint8_t c, uint8_t r)
     return 1;
 }
 
+#ifndef PLAT_MV_ASM                     /* (in asm: src/zxspectrum/walk.asm, which
+                                         * tools/movetest/mvparity.c checks) */
 static void bumped(uint8_t c, uint8_t r)
 {
     uint8_t t;
@@ -152,6 +154,7 @@ uint8_t mv_step(uint8_t d, uint8_t lv)
     }
     return moved;
 }
+#endif
 
 /* (in asm: src/mos6502/exwalk.s, src/tms9918/exwalk.asm, src/coco/exwalk.asm) */
 #ifndef PLAT_EX_ASM

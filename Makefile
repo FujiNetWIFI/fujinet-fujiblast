@@ -22,6 +22,7 @@
 #   make h89-boot                  r2r/h89-cpm/fujiblst-boot.h8d (the same on a bootable 64K CP/M disk)
 #   make h89-hdos                  r2r/h89-hdos/fujiblst.h8d (Heathkit H89, HDOS 2.0: FUJIBLST.ABS on an H17 disk)
 #   make pmd85                     r2r/pmd85/fujiblst.rmm (Tesla PMD 85, the FujiNet module)
+#   make zxspectrum                r2r/zxspectrum/fujiblst.tap (ZX Spectrum 48K-+3, the FujiNet card; NIRVANA+)
 #   defoogi make atari             the same in the toolchain container
 #   make SERVER=host:9910          server used when the lobby gave none (remembered)
 #   make server                    server/fujiblastd and server/blastbot (Go)
@@ -33,12 +34,12 @@
 # Music: music/play.txt (tools/mus.py); tools/mkmus_<platform>.py likewise.
 
 PRODUCT = fujiblst
-PLATFORMS = atari apple2 msdos adam msxrom atari7800 atari5200 nes sms coco h89-cpm h89-hdos
+PLATFORMS = atari apple2 msdos adam msxrom atari7800 atari5200 nes sms coco h89-cpm h89-hdos zxspectrum
 
 # the TMS9918A code (src/tms9918) is the Adam's and the MSX's (and exwalk.asm,
 # their Z80 other-players walker); src/h89 and gen/h89 are both H89 systems';
 # src/mos6502 (the 6502 other-players walker) is the cc65 builds'
-PLATFORM_COMBOS = adam+=tms9918 msxrom+=tms9918,msx h89-cpm+=h89 h89-hdos+=h89 \
+PLATFORM_COMBOS = adam+=tms9918 msxrom+=tms9918,msx h89-cpm+=h89 h89-hdos+=h89 zxspectrum+=tms9918 \
                   atari+=mos6502 atari5200+=mos6502 atari7800+=mos6502 apple2+=mos6502 nes+=mos6502
 
 SRC_DIRS = src src/%PLATFORM% gen/%PLATFORM%
@@ -694,6 +695,84 @@ gen/atari5200/music.s: tools/mkmus_atari.py tools/mus.py music/play.txt
 gen/atari7800/music.s: tools/mkmus_atari.py tools/mus.py music/play.txt
 	$(PYTHON) tools/mkmus_atari.py music/play.txt gen/atari7800 SNDDATA
 
+# ---- ZX Spectrum (48K, 128K, +2, +2A, +3) with the FujiNet card ----------------
+# z88dk +zx with zsdcc, from defoogi unless installed (tools/z80/z88dk). The
+# screen is the NIRVANA+ engine's (Einar Saukas's, from z88dk's m4 source:
+# src/zxspectrum/nirvana.asm.m4, made with m4 into gen/zxspectrum): rows 1-22
+# in two colours for each 8x2 block, its sprites the bombers (src/zxspectrum/
+# gfx.c; art tools/drawart_zx.py, converted by tools/mkgfx_zx.py). The link
+# is the card's mailbox driven by hand (src/zxspectrum/nstrans.c). The
+# program is a tape (tools/zx/mktap.py): a BASIC loader, the code from 6000h
+# with the engine at DB09h in the same block, then the FAR pages: menus.c and
+# screens.c (page A), appkey.c and the logo (page B), the sprites' frames
+# shifted (page C), compiled to run at
+# 1000h, where the card's window shows them from its RAM (src/zxspectrum/
+# zxboot.asm loads them at start-up; their entry points are stubs,
+# tools/zx/mkfar.py). Their constants stay resident: the pages pass each
+# other strings. fujinet-lib is fujinet-lib with the card's target
+# (FNLIB_ZX: not merged yet) built with zsdcc (tools/z80/mkfnlib.sh).
+# TEST_SCENE as everywhere.
+FNLIB_ZX ?= $(HOME)/Workspace/fnlib-zx
+ifeq ($(PLATFORM),zxspectrum)
+  FUJINET_LIB := __UNDEFINED__
+  CC_Z88DK = $(CURDIR)/tools/z80/z88dk zcc
+  AS_Z88DK = $(CURDIR)/tools/z80/z88dk z80asm
+  LD_Z88DK = $(CURDIR)/tools/z80/z88dk zcc
+  EXTRA_INCLUDE += build/fnlib-zx/include gen/zxspectrum src/tms9918
+  LIBS += -Lbuild/fnlib-zx -lfujinet-zxspectrum
+endif
+ZX_PAGE_A := 0xD0
+ZX_PAGE_B := 0xD1
+ZX_FAR_A := title name_entry table_list tick pressed centre message wait_enter wait_state wait_frame \
+            results_enter results_frame
+ZX_FAR_B := appkey_load appkey_save_name appkey_save_room appkey_clear_room
+CFLAGS_EXTRA_ZXSPECTRUM += -compiler=sdcc -SO3 -DPLAT_MUSIC -DPLAT_EX_ASM -DPLAT_STEPS -DMOVE_EVERY=6 -DPLAT_COMMIT_SPAN -DPLAT_MAP_NEXT -DPLAT_FAST_SEAT -DPLAT_SEATS_ASM -DPLAT_SEND_ASM -DPLAT_MV_ASM \
+                           -DZX_FAR_PAGES=3 -DTUNE_HZ=110838UL \
+                           -DQUIT_HINT='"\"BREAK: CONFIG\""' -DQUIT_ROOMS -DTAGLINE='"\"BOMBS AND BLASTS FOR 2-4\""' \
+                           -DHINT_LR='"\"(O/P)\""' -DNAME_HELP='"\"LETTERS, DIGITS, THEN ENTER\""' \
+                           -DHINT_LEAVE='"\"BREAK: LEAVE   M: SOUND\""' -DTITLE_CREDIT='"\"POWERED BY NIRVANA+\""'
+LDFLAGS_EXTRA_ZXSPECTRUM += -compiler=sdcc -m -pragma-define:CRT_ORG_CODE=0x6000 -pragma-define:REGISTER_SP=0xDB09 \
+                            -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_FOPEN_MAX=0 \
+                            -pragma-define:CLIB_OPEN_MAX=0 -pragma-define:CRT_ENABLE_EIDI=1 \
+                            -pragma-define:CRT_INITIALIZE_BSS=1 -pragma-redirect:fputc_cons=l_ret
+EXECUTABLE_EXTRA_DEPS_ZXSPECTRUM += build/fnlib-zx/fujinet-zxspectrum.lib gen/zxspectrum/nirvana.asm \
+                                    gen/zxspectrum/farstubs.asm gen/zxspectrum/music.asm
+ifneq ($(TEST_SCENE),)
+  CFLAGS_EXTRA_ZXSPECTRUM += -DTEST_SCENE=$(TEST_SCENE) -DTEST_ARG=$(or $(TEST_ARG),0)
+endif
+ZXOBJ = build/$(PRODUCT)/zxspectrum
+$(ZXOBJ)/src/menus.o $(ZXOBJ)/src/screens.o: CFLAGS += --codeseg=FARA $(foreach f,$(ZX_FAR_A),-D$(f)=$(f)_far)
+$(ZXOBJ)/src/appkey.o: CFLAGS += --codeseg=FARB $(foreach f,$(ZX_FAR_B),-D$(f)=$(f)_far)
+$(ZXOBJ)/gen/zxspectrum/gfxlogo.o: CFLAGS += --constseg=FARB
+$(ZXOBJ)/gen/zxspectrum/gfxshift.o: CFLAGS += --constseg=FARC
+
+zxspectrum/r2r-post::
+	python3 tools/zx/mktap.py r2r/zxspectrum $(PRODUCT) r2r/zxspectrum/$(PRODUCT).tap --pages FARA,FARB,FARC
+
+build/fnlib-zx/fujinet-zxspectrum.lib: tools/z80/mkfnlib.sh $(wildcard $(FNLIB_ZX)/common/*.c $(FNLIB_ZX)/bus/zxspectrum/* $(FNLIB_ZX)/bus/fujimail/* $(FNLIB_ZX)/bus/fujiversal/* $(FNLIB_ZX)/include/*.h)
+	tools/z80/mkfnlib.sh $(FNLIB_ZX) build/fnlib-zx zxspectrum
+
+.PHONY: gen-zxspectrum
+gen-zxspectrum: gen/config.h gen/zxspectrum/gfxdata.c gen/zxspectrum/nirvana.asm gen/zxspectrum/farstubs.asm \
+                gen/zxspectrum/music.asm \
+                build/fnlib-zx/fujinet-zxspectrum.lib
+
+gen/zxspectrum/nirvana.asm: src/zxspectrum/nirvana.asm.m4 src/zxspectrum/nirvana_cfg.m4
+	@mkdir -p gen/zxspectrum
+	m4 -I src/zxspectrum src/zxspectrum/nirvana.asm.m4 > $@
+
+gen/zxspectrum/music.asm: tools/mkmus_zx.py tools/mus.py music/play.txt
+	@mkdir -p gen/zxspectrum
+	$(PYTHON) tools/mkmus_zx.py music/play.txt gen/zxspectrum
+
+gen/zxspectrum/farstubs.asm: tools/zx/mkfar.py Makefile
+	@mkdir -p gen/zxspectrum
+	$(PYTHON) tools/zx/mkfar.py $@ --page $(ZX_PAGE_A) $(ZX_FAR_A) --page $(ZX_PAGE_B) $(ZX_FAR_B)
+
+gen/zxspectrum/gfxdata.c gen/zxspectrum/gfxdata.h gen/zxspectrum/gfxcodes.h gen/zxspectrum/gfxlogo.c gen/zxspectrum/gfxshift.c&: tools/mkgfx_zx.py tools/drawart_zx.py tools/drawart_cga.py tools/artlayout.py gfx/namco.bin gfx/zx/tiles.png gfx/zx/sprites.png gfx/zx/logo.png gfx/zx/cells.png
+	@mkdir -p gen/zxspectrum
+	$(PYTHON) tools/mkgfx_zx.py gen/zxspectrum
+
 # ---- NES (the FujiNet NES cartridge) -------------------------------------------
 # cc65, an MMC3 image (.nes) the NES CONFIG boots: 128K PRG, 16K CHR-RAM, 8K
 # WRAM (src/nes/fujiblst-nes.cfg). The screen is a name table of 8x8 cells at
@@ -781,6 +860,7 @@ r2r/apple2/$(PRODUCT): gen-apple2
 r2r/msdos/$(PRODUCT): gen-msdos
 r2r/adam/$(PRODUCT): gen-adam
 r2r/msxrom/$(PRODUCT): gen-msxrom
+r2r/zxspectrum/$(PRODUCT): gen-zxspectrum
 
 gen-atari: gen/config.h gen/atari/gfxdata.s gen/atari/music.s
 

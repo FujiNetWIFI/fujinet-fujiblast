@@ -1,6 +1,6 @@
 #!/bin/sh
 # mkfnlib.sh SRC OUT PLATFORM -- build fujinet-lib-experimental (SRC) for a
-# z88dk platform (adam, msx, sms or h89) with zsdcc, the game's compiler, into
+# z88dk platform (adam, msx, sms, h89 or zxspectrum) with zsdcc, the game's compiler, into
 # OUT/fujinet-PLATFORM.lib, headers in OUT/include. The released libs are
 # sccz80 builds. Sources are copied in first so the container can see them,
 # and the copies get these local fixes:
@@ -34,6 +34,10 @@
 #     Its fuji_bus_call.c has a
 #     static copy of common/fuji_field.c's table, which the header declares
 #     extern (sccz80 lets it pass, zsdcc doesn't): the copy goes.
+#   - zxspectrum: SRC is fujinet-lib with the ZX Spectrum card's target (not
+#     merged yet: the worktree ~/Workspace/fnlib-zx); its bus is the card's
+#     mailbox through bus/fujimail (the shared mailbox transaction), and it
+#     takes bus/fujiversal's appkeys and network too, as its Makefile does.
 #   - no <stdio.h> (debug only).
 set -e
 src=$1
@@ -44,6 +48,7 @@ case $plat in
     msx)  target="+msx -subtype=rom";     define=BUILD_MSX ;;
     sms)  target="+sms";                  define=BUILD_SMS ;;
     h89)  target="+cpm";                  define="BUILD_H89 -D__H89__" ;;
+    zxspectrum) target="+zx";             define=BUILD_ZXSPECTRUM ;;
     *) echo "mkfnlib.sh: unknown platform $plat" >&2; exit 1 ;;
 esac
 z88dk=$(dirname "$0")/z88dk
@@ -52,6 +57,10 @@ mkdir -p "$out/src" "$out/obj" "$out/include"
 cp "$src"/common/*.c "$out/src/"
 cp "$src"/bus/$plat/* "$out/src/"
 [ "$plat" = msx ] && cp "$src"/bus/msdos/appkey.c "$out/src/"
+if [ "$plat" = zxspectrum ]; then
+    cp "$src"/bus/fujiversal/* "$src"/bus/fujimail/* "$out/src/"
+    cp "$src"/bus/zxspectrum/fujinet-zxspectrum.h "$src"/bus/zxspectrum/fujinet-bus-zxspectrum.h "$out/include/"
+fi
 cp -r "$src"/include/. "$out/include/"
 ( cd "$src" && git rev-parse --short HEAD 2>/dev/null || echo unknown ) > "$out/VERSION"
 if [ "$plat" = msx ]; then
@@ -112,7 +121,7 @@ fi
 sed -i -e '/#include <stdio.h>/d' "$out"/src/*.c
 cmds=
 objs=
-for c in "$out"/src/*.c "$out"/src/*.s; do
+for c in "$out"/src/*.c "$out"/src/*.s "$out"/src/*.asm; do
     [ -e "$c" ] || continue
     o="$out/obj/$(basename "$c").o"
     objs="$objs $o"

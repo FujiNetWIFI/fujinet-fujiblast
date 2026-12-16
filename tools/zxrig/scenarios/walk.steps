@@ -1,0 +1,52 @@
+; A live game on the private server against 3 bots, our bomber walking a
+; square all round (no bombs: ours would end it): the profile's walking case
+; timeout 480
+; realtime
+; server 3
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "ROOM" 60
+dump
+wait "2:" 150
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+key O 1.2
+key A 1.2
+key P 1.2
+key Q 1.2
+dump
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+pass

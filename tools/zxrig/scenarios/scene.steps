@@ -1,0 +1,11 @@
+; An offline scene (make zxspectrum TEST_SCENE=n): the arena (1, 5), the
+; waiting room (2), the results (3, 4); counters peeked
+; timeout 150
+boot
+wait "ANN" 90
+sleep 12
+dump
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+pass

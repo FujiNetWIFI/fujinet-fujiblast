@@ -76,6 +76,9 @@ redraw:
     centre(18, TXT_PRESS, 0, 40);
 #endif
     centre(21, TAGLINE, 0, 40);
+#ifdef TITLE_CREDIT
+    centre(16, TITLE_CREDIT, 0, 40);    /* (a licence that asks for it: the ZX's NIRVANA+) */
+#endif
 #ifdef QUIT_HINT
     centre(23, QUIT_HINT, 0, 40);       /* (a platform that can quit) */
 #endif

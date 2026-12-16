@@ -1,0 +1,17 @@
+; The link cut in the middle of a round (tools/rigs/cutproxy.py, once, 45 s
+; after the start): CONNECTION LOST, the call again, our seat back in the round
+; timeout 300
+; realtime
+; server 3
+; proxy cut 45
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "2:" 150
+wait "CONNECTION LOST" 90
+dump
+wait "2:" 90
+sleep 3
+dump
+peek @_my_seat@ 1
+pass

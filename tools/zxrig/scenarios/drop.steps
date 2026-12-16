@@ -1,0 +1,13 @@
+; Our first frame lost (tools/rigs/dropproxy.py), as a real FujiNet loses it
+; while it dials: HELLO again until answered, and into the round
+; timeout 240
+; realtime
+; server 3
+; proxy drop
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "2:" 150
+sleep 3
+dump
+pass

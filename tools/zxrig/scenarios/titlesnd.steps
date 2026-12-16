@@ -1,0 +1,8 @@
+; The title and its jingle, recorded (sound.wav)
+; timeout 120
+; realtime
+; wav
+boot
+wait "PRESS FIRE" 90
+sleep 7
+pass

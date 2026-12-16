@@ -1,0 +1,24 @@
+; A whole game on the private server against 3 bots: each round's results
+; (trophies, the big bomber), sudden death if the wins tie, the game's end
+; and back to the room
+; timeout 1200
+; realtime
+; server 3
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "ROOM" 60
+wait "2:" 150
+wait "ROUND" 300
+dump
+wait "2:" 150
+wait "ROUND" 300
+dump
+wait "WINS!" 900
+dump
+wait "WAITING" 120
+dump
+peek @_zx_passes@ 2
+peek @_zx_late@ 2
+peek @_frame_count@ 2
+pass

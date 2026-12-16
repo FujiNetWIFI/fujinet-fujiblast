@@ -1,0 +1,64 @@
+; Sound: a live round on the private server against 3 bots, our bomber
+; walking and bombing: the round's jingle and music, drops, blasts,
+; pickups, a death; recorded (sound.wav). --model spec128: the AY;
+; spectrum: the beeper
+; timeout 300
+; realtime
+; server 3
+; wav
+boot
+wait "PRESS FIRE" 90
+type " "
+wait "ROOM" 60
+wait "2:" 150
+key O 1.0
+key SPACE 0.1
+key A 1.0
+key SPACE 0.1
+key P 1.0
+key SPACE 0.1
+key Q 1.0
+key SPACE 0.1
+key O 1.0
+key SPACE 0.1
+key A 1.0
+key SPACE 0.1
+key P 1.0
+key SPACE 0.1
+key Q 1.0
+key SPACE 0.1
+key O 1.0
+key SPACE 0.1
+key A 1.0
+key SPACE 0.1
+key P 1.0
+key SPACE 0.1
+key Q 1.0
+key SPACE 0.1
+key O 1.0
+key SPACE 0.1
+key A 1.0
+key SPACE 0.1
+key P 1.0
+key SPACE 0.1
+key Q 1.0
+key SPACE 0.1
+key O 1.0
+key SPACE 0.1
+key A 1.0
+key SPACE 0.1
+key P 1.0
+key SPACE 0.1
+key Q 1.0
+key SPACE 0.1
+key O 1.0
+key SPACE 0.1
+key A 1.0
+key SPACE 0.1
+key P 1.0
+key SPACE 0.1
+key Q 1.0
+key SPACE 0.1
+sleep 8
+dump
+pass
