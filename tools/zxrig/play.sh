@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# play.sh [TAP] [--model DRIVER] [--live] -- FujiBlast in a MAME window: a Spectrum
+# play.sh [TAP] [--model DRIVER] [--local] -- FujiBlast in a MAME window: a Spectrum
 # with the FujiNet card (the rig's MAME and fujinet-pc), TAP in slot 1, booted from
 # CONFIG. Close the window (or Ctrl-C here) to end.
 #
-# A private fujiblastd here, with house bots at blast1-blast3 (1, 2 and 3 bots), as the
-# live server seats them: pick a room and you're its host; FIRE starts the game.
-# --live: the live server's rooms instead (fujinet.online:9910, the tape's default).
-# The name you give is kept for next time, in build/zxrig/play (play-live): delete
+# The live server's rooms (fujinet.online:9910, the tape's default).
+# --local: a private fujiblastd here instead, with house bots at blast1-blast3 (1, 2
+# and 3 bots), as the live server seats them: pick a room and you're its host; FIRE
+# starts the game. (--live, the default, is still taken.)
+# The name you give is kept for next time, in build/zxrig/play-live (play): delete
 # that folder to start over.
 #
 # TAP: r2r/zxspectrum/fujiblst.tap (make zxspectrum). DRIVER: spec128 (the default,
@@ -28,11 +29,12 @@ BOIP=${BOIP:-1968}
 WEB=${WEB:-8088}
 FB_PORT=${FB_PORT:-9941}
 
-TAP=$REPO/r2r/zxspectrum/fujiblst.tap MODEL=spec128 LIVE=
+TAP=$REPO/r2r/zxspectrum/fujiblst.tap MODEL=spec128 LIVE=1
 while [ $# -gt 0 ]; do
     case $1 in
     --model) MODEL=${2:?play.sh: --model needs a driver}; shift ;;
     --live) LIVE=1 ;;
+    --local) LIVE= ;;
     -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
     -*) echo "play.sh: unknown option $1" >&2; exit 2 ;;
     *) TAP=$1 ;;
@@ -102,7 +104,9 @@ ARGS=("$MODEL" -exp fujinet -rompath "$ROMS" -skip_gameinfo -window
       -cfg_directory "$OUT/cfg" -nvram_directory "$OUT/nvram")
 # shellcheck disable=SC2206
 [ -z "${MAME_EXTRA:-}" ] || ARGS+=($MAME_EXTRA)
-echo "play.sh: $MODEL${LIVE:+, live server}; logs in $OUT"
+where="a private server"
+[ -z "$LIVE" ] || where="the live server"
+echo "play.sh: $MODEL, $where; logs in $OUT"
 "$MAME/zx" "${ARGS[@]}" > "$OUT/mame.log" 2>&1 &
 mame=$!
 # MAME takes SIGINT and SIGTERM as an SDL quit, which it ignores: Ctrl-C kills it
