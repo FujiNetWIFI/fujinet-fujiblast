@@ -69,6 +69,35 @@ GATESET: PUSH   BC
         POP     BC
         RET
 
+; ---- the red LED ---------------------------------------------------------------------
+; PC3 is the keyboard's red LED (the yellow one shows the speaker itself):
+; lit LEDJIF jiffies by a blast (LEDON, arena.inc), whatever the sound, a
+; new one lighting it again; FRAME counts it down (LEDTK).
+LEDJIF  EQU     18
+
+; LEDON: the red LED lit for LEDJIF jiffies. Clobbers A.
+LEDON:  LD      A,07H           ; PC3 = 1
+        OUT     (PPICW),A
+        LD      A,LEDJIF
+        LD      (LEDJ),A
+        RET
+
+; LEDTK: the LED's jiffies DT on: off at their end. Clobbers A, HL.
+LEDTK:  LD      A,(LEDJ)
+        OR      A
+        RET     Z
+        LD      HL,DT
+        SUB     (HL)
+        LD      (LEDJ),A
+        JR      Z,LEDOFF
+        RET     NC
+; LEDOFF: the red LED off. Clobbers A.
+LEDOFF: XOR     A
+        LD      (LEDJ),A
+        LD      A,06H           ; PC3 = 0
+        OUT     (PPICW),A
+        RET
+
 ; GATETK: the gated sound DT jiffies on: its next step when one ends.
 ; Clobbers A, HL.
 GATETK: LD      A,(GATEJ)

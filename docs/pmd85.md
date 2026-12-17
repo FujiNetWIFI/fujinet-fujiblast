@@ -94,6 +94,9 @@ game's preferences appkey.
     sweep. They're kept to the jiffy, and a pass plays one at most, only
     when no effect wants the speaker: a blip missed is dropped, never played
     late. It costs about 4% of the passes.
+  - **The red LED** (PC3 of the system 8255) lights for 0.3 s at every
+    blast, whatever the sound is set to (the yellow one already follows the
+    speaker).
   - **A MIF 85** (an SAA1099 on the application connector, ports ECh-EFh) is
     found at the start by its timer interrupt (the only time interrupts are
     on). It plays the Adam's and MSX's notes (`src/tms9918/tunes.h`, by

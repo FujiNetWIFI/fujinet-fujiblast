@@ -61,6 +61,7 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     SNDLP,1         ; the round's music on (LOOP)
         VAR     GATEJ,1         ; the gated sound: its step's jiffies left (0: none)
         VAR     GATEP,2         ;  and its next step
+        VAR     LEDJ,1          ; the red LED's jiffies left (0: off)
         VAR     BCON,1          ; the chatter going (sound.inc BCTICK)
         VAR     BCJ,1           ;  the jiffies to its next record (signed)
         VAR     BCP,2           ;  that record

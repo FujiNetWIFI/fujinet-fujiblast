@@ -228,6 +228,7 @@ AS2:    LD      A,(MFLAGS)      ; a blast, a dud
         AND     MF_BOOM
         JR      Z,AS3
         SND     SND_BOOM
+        CALL    LEDON           ; (and the red LED, sound or not)
         JR      AS4
 AS3:    LD      A,C
         AND     MF_FIZZ

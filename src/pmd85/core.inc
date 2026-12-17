@@ -8,6 +8,7 @@
 _main:  DI                      ; (spr.inc walks data with SP)
         CALL    _pmd_timer_init
         CALL    GATEOFF
+        CALL    LEDOFF
         XOR     A               ; mono (C on the title), the beeper (S)
         LD      (CMODE),A
         LD      (SDEV),A
@@ -51,7 +52,8 @@ CK9:    POP     HL
 
 ; ---- the frame ----------------------------------------------------------------------
 ; FRAME: the next jiffy (the clock polled meanwhile), DT (jiffies since the
-; loop last came round, 1-8) and our clock, the queued sound played
+; loop last came round, 1-8) and our clock, the red LED's time counted
+; (sound.inc LEDTK), the queued sound played
 ; (sound.inc), the controls; M turns the round's music off, then all the
 ; sound, then all on again (not while a name is typed; back on, a blip).
 ; The sound comes after DT: a gated one started after a long draw isn't
@@ -80,6 +82,7 @@ FR4:    LD      (DT),A
         LD      D,0
         ADD     HL,DE
         LD      (FRML),HL
+        CALL    LEDTK
         CALL    SNDTICK
         LD      A,(INDIR)
         LD      (PRVDIR),A
@@ -358,10 +361,11 @@ MK1:    RLCA
         POP     BC
         RET
 
-; SNDOFF: nothing queued, the free tones and the round's music off (a
-; beeper sound plays through, so there is nothing else to stop); on the
-; MIF 85 the effect playing stopped (a jingle plays out). Clobbers A.
-SNDOFF: LD      A,NONE
+; SNDOFF: nothing queued, the free tones, the round's music and the red LED
+; off (a beeper sound plays through, so there is nothing else to stop); on
+; the MIF 85 the effect playing stopped (a jingle plays out). Clobbers A.
+SNDOFF: CALL    LEDOFF
+        LD      A,NONE
         LD      (SNDQ),A
         XOR     A
         LD      (SNDLP),A
