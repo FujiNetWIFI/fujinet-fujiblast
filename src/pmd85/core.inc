@@ -8,6 +8,7 @@
 _main:  DI                      ; (spr.inc walks data with SP)
         CALL    _pmd_timer_init
         CALL    GATEOFF
+        CALL    LEDOFF
         XOR     A               ; mono (C on the title), the beeper (S)
         LD      (CMODE),A
         LD      (SDEV),A
@@ -51,9 +52,10 @@ CK9:    POP     HL
 
 ; ---- the frame ----------------------------------------------------------------------
 ; FRAME: the next jiffy (the clock polled meanwhile), DT (jiffies since the
-; loop last came round, 1-8) and our clock, the queued sound played
-; (sound.inc), the controls; M turns the sound off and on, on the MIF 85
-; the round's music off first (not while a name is typed; back on, a blip).
+; loop last came round, 1-8) and our clock, the red LED's time counted
+; (sound.inc LEDTK), the queued sound played
+; (sound.inc), the controls; M turns the round's music off, then all the
+; sound, then all on again (not while a name is typed; back on, a blip).
 ; The sound comes after DT: a gated one started after a long draw isn't
 ; stepped by the draw's jiffies (the help's select was 2 ms). Clobbers A,
 ; BC, DE, HL.
@@ -80,6 +82,7 @@ FR4:    LD      (DT),A
         LD      D,0
         ADD     HL,DE
         LD      (FRML),HL
+        CALL    LEDTK
         CALL    SNDTICK
         LD      A,(INDIR)
         LD      (PRVDIR),A
@@ -92,10 +95,7 @@ FR4:    LD      (DT),A
         RET     NZ
         LD      A,K_NONE        ; (never the game's)
         LD      (EVKEY),A
-        LD      A,(SDEV)        ; the beeper: off and on; the MIF 85: on, the
-        OR      A               ;  music off (FL_NOLP), all off, on
-        LD      A,(FLAGS)
-        JR      Z,MU3
+        LD      A,(FLAGS)       ; on, the music off (FL_NOLP), all off, on
         LD      B,A
         AND     FL_MUTE+FL_NOLP
         LD      A,B
@@ -108,11 +108,9 @@ MU1:    AND     FL_MUTE
         XOR     FL_NOLP+FL_MUTE ; the music off: all off
         JR      MU4
 MU2:    AND     0FFH-FL_MUTE-FL_NOLP    ; off: on
-        JR      MU4
-MU3:    XOR     FL_MUTE
 MU4:    LD      (FLAGS),A
-        LD      A,(SNDLP)       ; (the round's music still asked: SAAMUS
-        PUSH    AF              ;  starts it again when it is on)
+        LD      A,(SNDLP)       ; (the round's music still asked: SAAMUS or
+        PUSH    AF              ;  BCTICK starts it again when it is on)
         CALL    SNDOFF          ; (muted: what was queued not played)
         POP     AF
         LD      (SNDLP),A
@@ -363,10 +361,11 @@ MK1:    RLCA
         POP     BC
         RET
 
-; SNDOFF: nothing queued, the free tones and the round's music off (a
-; beeper sound plays through, so there is nothing else to stop); on the
-; MIF 85 the effect playing stopped (a jingle plays out). Clobbers A.
-SNDOFF: LD      A,NONE
+; SNDOFF: nothing queued, the free tones, the round's music and the red LED
+; off (a beeper sound plays through, so there is nothing else to stop); on
+; the MIF 85 the effect playing stopped (a jingle plays out). Clobbers A.
+SNDOFF: CALL    LEDOFF
+        LD      A,NONE
         LD      (SNDQ),A
         XOR     A
         LD      (SNDLP),A

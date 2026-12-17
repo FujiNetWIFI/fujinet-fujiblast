@@ -44,7 +44,7 @@ it is about 9K under.
 | EOL | end a name, choose |
 | K0 | ESC: leave the room; on the room list, back to the title |
 | DEL, LEFT arrow | rub out (the name) |
-| M | sound off and on (on a MIF 85: music off, all off, on) |
+| M | the round's music off, then all the sound off, then all on (kept) |
 | C | on the title: the colours, mono, RGBM, ColorACE (kept) |
 | S | on the title: the sound, off, beeper, MIF 85 (kept) |
 | H | on the title: the help, two pages (how to play and the keys, the powerups), FIRE for the next |
@@ -88,6 +88,15 @@ game's preferences appkey.
   - **The beeper** (`beep.asm`, from the Fuji Battleship port) holds the CPU
     while it plays. In the arena the effects are blips of a few ms, and the
     jingles play on the title, the countdown and the results.
+  - **In a round the beeper plays the robots' chatter** (ch2 of
+    `music/play.txt`, by `tools/pmd85/mkmus_pmd85.py`), as blips of 5-8 ms:
+    one at each note's start, and a few at the steps of an arpeggio, warble or
+    sweep. They're kept to the jiffy, and a pass plays one at most, only
+    when no effect wants the speaker: a blip missed is dropped, never played
+    late. It costs about 4% of the passes.
+  - **The red LED** (PC3 of the system 8255) lights for 0.3 s at every
+    blast, whatever the sound is set to (the yellow one already follows the
+    speaker).
   - **A MIF 85** (an SAA1099 on the application connector, ports ECh-EFh) is
     found at the start by its timer interrupt (the only time interrupts are
     on). It plays the Adam's and MSX's notes (`src/tms9918/tunes.h`, by

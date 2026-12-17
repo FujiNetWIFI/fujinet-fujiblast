@@ -5,9 +5,10 @@
 ; toggled by the CPU (PC0 and PC1 only gate fixed 1 kHz and 4 kHz tones).
 ; So a sound holds the CPU while it plays: the effects
 ; are blips of 5-36 ms, the jingles come where the game waits anyway (the
-; title, the countdown, the results), and there is no round loop (LOOP's
-; SNDLP is kept for a sound that could play one). beep.asm calls pmd_tick
-; as it goes, so CLOCK catches FRAMES up afterwards.
+; title, the countdown, the results), and of the round's music (LOOP's
+; SNDLP) only the robots' chatter plays, as blips of 5-8 ms between the
+; effects (BCTICK, below). beep.asm calls pmd_tick as it goes, so CLOCK
+; catches FRAMES up afterwards.
 ;
 ; SNDQUE (core.inc) queues one sound; SNDTICK, at the top of FRAME, plays
 ; it, or starts it on the free tones (below).
@@ -68,6 +69,35 @@ GATESET: PUSH   BC
         POP     BC
         RET
 
+; ---- the red LED ---------------------------------------------------------------------
+; PC3 is the keyboard's red LED (the yellow one shows the speaker itself):
+; lit LEDJIF jiffies by a blast (LEDON, arena.inc), whatever the sound, a
+; new one lighting it again; FRAME counts it down (LEDTK).
+LEDJIF  EQU     18
+
+; LEDON: the red LED lit for LEDJIF jiffies. Clobbers A.
+LEDON:  LD      A,07H           ; PC3 = 1
+        OUT     (PPICW),A
+        LD      A,LEDJIF
+        LD      (LEDJ),A
+        RET
+
+; LEDTK: the LED's jiffies DT on: off at their end. Clobbers A, HL.
+LEDTK:  LD      A,(LEDJ)
+        OR      A
+        RET     Z
+        LD      HL,DT
+        SUB     (HL)
+        LD      (LEDJ),A
+        JR      Z,LEDOFF
+        RET     NC
+; LEDOFF: the red LED off. Clobbers A.
+LEDOFF: XOR     A
+        LD      (LEDJ),A
+        LD      A,06H           ; PC3 = 0
+        OUT     (PPICW),A
+        RET
+
 ; GATETK: the gated sound DT jiffies on: its next step when one ends.
 ; Clobbers A, HL.
 GATETK: LD      A,(GATEJ)
@@ -91,16 +121,18 @@ GTK2:   LD      A,(HL)          ; the next step: the tones, the jiffies
         LD      (GATEP),HL
         RET
 
-; SNDTICK: the gated sound stepped, then the queued sound (SNDQ) started:
-; a gated one left going, the others played through. On the MIF 85
-; (SDEV) saa.inc's SAASND instead. Clobbers A, BC, DE, HL.
+; SNDTICK: the gated sound and the chatter stepped, then the queued sound
+; (SNDQ) started: a gated one left going, the others played through; with
+; none, and no gated one going, the chatter's blip due (BCPLAY). On the
+; MIF 85 (SDEV) saa.inc's SAASND instead. Clobbers A, BC, DE, HL.
 SNDTICK: LD     A,(SDEV)
         OR      A
         JP      NZ,SAASND
         CALL    GATETK
+        CALL    BCTICK
         LD      A,(SNDQ)
         CP      NONE
-        RET     Z
+        JR      Z,BCPLAY
         LD      L,A
         LD      A,NONE
         LD      (SNDQ),A
@@ -159,6 +191,116 @@ GSTART: CALL    GTK2
         OR      A
         RET     Z
         INC     (HL)
+        RET
+
+; ---- the chatter ---------------------------------------------------------------------
+; The round's music on the beeper: ch2 of music/play.txt, the robots'
+; chatter, as blips (mifmus.inc's BCHAT, by tools/pmd85/mkmus_pmd85.py).
+; Its records are kept to the jiffy (DT), not the pass; a pass plays one
+; blip at most, the last one due, if it is 2 jiffies late at most and no
+; effect wants the speaker: the effects come first, and a blip missed is
+; dropped, never played late.
+
+; BCTICK: the chatter DT jiffies on, if the round wants its music (SNDLP)
+; and neither the sound nor the music is off (FL_MUTE, FL_NOLP; it starts
+; from the top), else stopped. BCH, BCN: the blip due (BCH 0: none).
+; Clobbers A, BC, DE, HL.
+BCTICK: LD      HL,0
+        LD      (BCH),HL
+        LD      A,(SNDLP)
+        OR      A
+        JR      Z,BCT0
+        LD      A,(FLAGS)
+        AND     FL_MUTE+FL_NOLP
+        JR      NZ,BCT0
+        LD      A,(BCON)
+        OR      A
+        JR      NZ,BCT1
+        INC     A               ; starting: the first bar, due now
+        LD      (BCON),A
+        LD      HL,BCHAT
+        LD      (BCO),HL
+        LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        EX      DE,HL
+        XOR     A
+        LD      (BCJ),A
+        JR      BCT3
+BCT0:   XOR     A
+        LD      (BCON),A
+        RET
+BCT1:   LD      A,(DT)          ; BCJ: jiffies to the next record (-8 to 120)
+        LD      B,A
+        LD      A,(BCJ)
+        SUB     B
+        LD      (BCJ),A
+        JR      Z,BCT2
+        RET     P               ; not yet
+BCT2:   LD      HL,(BCP)
+BCT3:   LD      A,(HL)          ; the jiffies to the next (0: the bar's end)
+        OR      A
+        JR      NZ,BCT5
+        LD      HL,(BCO)        ; the next bar
+        INC     HL
+        INC     HL
+        LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        DEC     HL
+        LD      A,D
+        OR      E
+        JR      NZ,BCT4
+        LD      HL,BCLOOP       ; (the song's end: its loop)
+        LD      E,(HL)
+        INC     HL
+        LD      D,(HL)
+        DEC     HL
+BCT4:   LD      (BCO),HL
+        EX      DE,HL
+        JR      BCT3
+BCT5:   LD      C,A
+        INC     HL
+        LD      E,(HL)          ; DE: the half-period (0: no blip)
+        INC     HL
+        LD      D,(HL)
+        INC     HL
+        LD      B,(HL)          ; B: the count
+        INC     HL
+        LD      A,D
+        OR      E
+        JR      Z,BCT6
+        LD      A,(BCJ)         ; 0-2 jiffies late: kept (a later one replaces it)
+        ADD     A,2
+        CP      3
+        JR      NC,BCT6
+        LD      (BCH),DE
+        LD      A,B
+        LD      (BCN),A
+BCT6:   LD      A,(BCJ)
+        ADD     A,C
+        LD      (BCJ),A
+        JR      Z,BCT3          ; the next is due too
+        JP      M,BCT3
+        LD      (BCP),HL
+        RET
+
+; BCPLAY: the chatter's blip due (BCTICK), unless a gated sound is going.
+; Clobbers A, BC, DE, HL.
+BCPLAY: LD      A,(GATEJ)
+        OR      A
+        RET     NZ
+        LD      HL,(BCH)
+        LD      A,H
+        OR      L
+        RET     Z
+        CALL    pmd_tick
+        PUSH    HL              ; pmd_tone(half, count), callee
+        LD      A,(BCN)
+        LD      L,A
+        LD      H,0
+        PUSH    HL
+        CALL    _pmd_tone
         RET
 
 SNDTAB: DW      S_DROP,S_BOOM,S_PICK,S_KICK,S_THROW,S_FIZZ,S_DIE,S_BEEP,S_GO,S_SEL
