@@ -61,6 +61,12 @@ URLMAX  EQU     STATE_SIZE-MAX_TABLES*TABLE_REC-1
         VAR     SNDLP,1         ; the round's music on (LOOP)
         VAR     GATEJ,1         ; the gated sound: its step's jiffies left (0: none)
         VAR     GATEP,2         ;  and its next step
+        VAR     BCON,1          ; the chatter going (sound.inc BCTICK)
+        VAR     BCJ,1           ;  the jiffies to its next record (signed)
+        VAR     BCP,2           ;  that record
+        VAR     BCO,2           ;  its bar's place in BCHAT
+        VAR     BCH,2           ;  the blip due this pass: the half-period
+        VAR     BCN,1           ;   (0: none) and the count
 
 ; ---- the boot, the menus, the table ---------------------------------------------------
         VAR     MSGID,1         ; the boot's message

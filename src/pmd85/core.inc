@@ -52,8 +52,8 @@ CK9:    POP     HL
 ; ---- the frame ----------------------------------------------------------------------
 ; FRAME: the next jiffy (the clock polled meanwhile), DT (jiffies since the
 ; loop last came round, 1-8) and our clock, the queued sound played
-; (sound.inc), the controls; M turns the sound off and on, on the MIF 85
-; the round's music off first (not while a name is typed; back on, a blip).
+; (sound.inc), the controls; M turns the round's music off, then all the
+; sound, then all on again (not while a name is typed; back on, a blip).
 ; The sound comes after DT: a gated one started after a long draw isn't
 ; stepped by the draw's jiffies (the help's select was 2 ms). Clobbers A,
 ; BC, DE, HL.
@@ -92,10 +92,7 @@ FR4:    LD      (DT),A
         RET     NZ
         LD      A,K_NONE        ; (never the game's)
         LD      (EVKEY),A
-        LD      A,(SDEV)        ; the beeper: off and on; the MIF 85: on, the
-        OR      A               ;  music off (FL_NOLP), all off, on
-        LD      A,(FLAGS)
-        JR      Z,MU3
+        LD      A,(FLAGS)       ; on, the music off (FL_NOLP), all off, on
         LD      B,A
         AND     FL_MUTE+FL_NOLP
         LD      A,B
@@ -108,11 +105,9 @@ MU1:    AND     FL_MUTE
         XOR     FL_NOLP+FL_MUTE ; the music off: all off
         JR      MU4
 MU2:    AND     0FFH-FL_MUTE-FL_NOLP    ; off: on
-        JR      MU4
-MU3:    XOR     FL_MUTE
 MU4:    LD      (FLAGS),A
-        LD      A,(SNDLP)       ; (the round's music still asked: SAAMUS
-        PUSH    AF              ;  starts it again when it is on)
+        LD      A,(SNDLP)       ; (the round's music still asked: SAAMUS or
+        PUSH    AF              ;  BCTICK starts it again when it is on)
         CALL    SNDOFF          ; (muted: what was queued not played)
         POP     AF
         LD      (SNDLP),A

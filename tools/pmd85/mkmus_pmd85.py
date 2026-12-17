@@ -18,6 +18,13 @@ The bass is shifted up OCTAVES (default 1: E1 is 41 Hz, 82 Hz after; the
 SAA1099 plays it as written too, down to 30.6 Hz), at ATTACK for its first
 2 jiffies, then SUSTAIN (amplitudes 0-15; the Intellivision's pluck).
 
+The beeper (sound.inc) gets the chatter alone, as pitched blips: CPU
+tones of a few ms (beep.asm blocks), one at each note's start, and for an
+arpeggio, a warble or a sweep a few more at its steps; a rise one every
+row. BCHAT lists the bars, 0 the end, BCLOOP the loop's place in it; a
+bar is records of 4 bytes: the jiffies to the next (0: the bar's end),
+the half-period and the count of pmd_tone (0: none).
+
 usage: mkmus_pmd85.py music/play.txt OUT.inc [OCTAVES [ATTACK SUSTAIN]]"""
 import os
 import sys
@@ -35,6 +42,10 @@ HAT = 5
 CHAT = {0: 0, 1: 3, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9}     # the NES's volume 0-6
 RATE_S, RATE_H = 1, 0           # noise rates: 15.6 kHz, 31.3 kHz
 MAXN = 250
+BLIP_MS = 8                     # the beeper's chatter: a note's blip,
+STEP_MS = 5                     #  a step's (arpeggios, warbles, sweeps)
+MAX_STEPS = 3                   #  the steps after a note's blip, at most
+RISE_CAP = 2500.0               # beep.asm's loops go up to ~4 kHz, coarsely
 
 
 def amp(v):
@@ -92,6 +103,59 @@ def chat(ev):
     raise SystemExit("no chatter voice for %r" % kind)
 
 
+def chat_hz(ev):
+    kind, nt, k = ev
+    hz = mus.hz(nt)
+    k &= ~1
+    if kind == "sweep":
+        return max(140.0, hz / 1.08 ** k)
+    if kind == "rise":
+        return min(RISE_CAP, hz / 0.96 ** k)
+    return hz
+
+
+def blips(evs, tempo):
+    """The beeper's chatter of a bar: (jiffy, hz, ms) each."""
+    out, steps, last, prev = [], 0, -9, None
+    for j, ev in enumerate(evs):
+        if ev is None:
+            prev = None
+            continue
+        kind, _, k = ev
+        hz = chat_hz(ev)
+        if k == 0:
+            out.append((j, hz, BLIP_MS))
+            steps, last = 0, j
+        elif kind == "rise":
+            if k % tempo == 0:
+                out.append((j, hz, STEP_MS))
+        elif (kind not in ("blip", "tone") and hz != prev and steps < MAX_STEPS
+              and j - last >= 2):
+            out.append((j, hz, STEP_MS))
+            steps, last = steps + 1, j
+        prev = hz
+    return out
+
+
+def tone(hz, ms):
+    """beep.asm's pmd_tone for hz, ms: (half-period, count), as sound.inc's TONE."""
+    return max(1, round(36458 / hz) - 8), max(2, round(hz * ms / 500))
+
+
+def bar(evs, tempo):
+    """A bar's records: (jiffies to the next, half, count), the first at 0."""
+    bl = blips(evs, tempo)
+    if not bl or bl[0][0] != 0:
+        bl.insert(0, (0, None, 0))
+    recs = []
+    for i, (j, hz, ms) in enumerate(bl):
+        n = (bl[i + 1][0] if i + 1 < len(bl) else len(evs)) - j
+        if not 1 <= n <= 120:
+            raise SystemExit("mkmus_pmd85: a chatter gap of %d jiffies" % n)
+        recs.append((n, *(tone(hz, ms) if hz else (0, 0))))
+    return tuple(recs)
+
+
 def steps(recs):
     out = []
     for r in recs:
@@ -143,12 +207,37 @@ def main():
                 lines.append("        DB      %d,%03XH,%03XH,%03XH" % (n, o, f, a))
             lines.append("        DB      0,2,0,0")
             size += 4 * (len(key) + 1)
+    bars, border = {}, []
+    for name in song.order:
+        key = bar(mus.frames(song, name, 2), song.tempo)
+        if key not in bars:
+            bars[key] = "BCH_%d" % len(bars)
+        border.append(bars[key])
+    lines += ["; BCHAT: the beeper's chatter (sound.inc): the bars, 0 the end;",
+              "; a bar's records: jiffies to the next (0: the end), half, count."]
+    lines.append("BCHAT:")
+    for i, lab in enumerate(border):
+        if i == song.loop:
+            lines.append("BCLOOP:")
+        lines.append("        DW      " + lab)
+    lines.append("        DW      0")
+    bsize = 2 * (len(border) + 1)
+    for key, lab in bars.items():
+        lines.append(lab + ":")
+        for n, half, cnt in key:
+            lines.append("        DB      %d" % n)
+            lines.append("        DW      %d" % half)
+            lines.append("        DB      %d" % cnt)
+        lines.append("        DB      0")
+        bsize += 4 * len(key) + 1
     open(out, "w").write("\n".join(lines) + "\n")
 
     jiffies = sum(len(song.patterns[n]) for n in song.order) * song.tempo
     print("music: %d bars, %.1f s a loop at 60 Hz, %d bytes, %s subroutines, bass %+d octave, %d/%d"
           % (len(song.order), jiffies / 60, size, "+".join(str(len(s)) for s in subs), octaves,
              loud[0], loud[1]))
+    print("beeper chatter: %d bytes, %d bars, %d blips"
+          % (bsize, len(bars), sum(1 for k in bars for r in k if r[1])))
 
 
 if __name__ == "__main__":
