@@ -1,0 +1,8 @@
+; An offline scene (a TEST_SCENE disk: tools/osi/build.sh with TEST_SCENE):
+; two looks, the second after the arena's blast has changed.
+wait "OF 5" 60
+sleep 3
+shot @/a.ppm
+sleep 4
+shot @/b.ppm
+pass

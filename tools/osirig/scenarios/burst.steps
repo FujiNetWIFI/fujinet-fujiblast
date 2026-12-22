@@ -1,0 +1,13 @@
+; The server's bytes in bursts (BOTS=3 PROXY="burst 250"), as over the
+; internet: the decoder busy many passes running; the round plays on.
+wait "PRESS SPACE" 60
+sleep 1
+key SPACE 0.2
+wait "2:" 150
+sleep 5
+rate @_osi_drawn@ 10 drawn
+rate @_osi_passes@ 10 passes
+peek @_osi_stall@ 1
+peek @_nst_bad@ 2
+shot @/round.ppm
+pass

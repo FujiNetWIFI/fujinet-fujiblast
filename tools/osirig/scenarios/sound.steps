@@ -1,0 +1,14 @@
+; The sound (BOTS=3, a 630 board: PREFS 2 or 3): the title's jingle, then a
+; round's countdown, GO, the music and the blasts, and our own bomb.
+recstart @/title.wav
+wait "PRESS SPACE" 60
+sleep 6
+recstop
+key SPACE 0.2
+wait "OF 3" 90
+recstart @/round.wav
+sleep 20
+key SPACE 0.1
+sleep 6
+recstop
+pass

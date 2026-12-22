@@ -1,0 +1,108 @@
+# FujiBlast's Challenger 1P art: glyphs of the C1P's character ROM (chgsup2;
+# the C1P can't redefine its characters) and the 630 board's colours.
+# tools/mkgfx_osi.py turns this into gen/osic1p. The game's own art; no
+# Bomberman (see the README).
+#
+# A line: NAME, a glyph a cell (hex, the ROM's codes), then a colour a cell:
+#   .  plain (white on black: the only colour the 630 shows on black)
+#   i  inverted plain (black on white)
+#   r red  g green  y yellow  b blue  m magenta  c cyan  w white (grey)
+#   R G Y B M C W  the same, inverted (bit 0)
+# The 630 draws a cell's background as a dim version of its colour, so a
+# coloured cell is a tile of it: grey stone, red bricks, yellow fire. With
+# no colour (no 630, or CONFIG's screen in black and white) only the glyphs
+# show.
+#
+# [48] is the 48 x 12 screen's, whose cells are three times as tall as they
+# are wide: a tile is 3 cells across (square). [24] is the 24 x 24 screen's:
+# a tile is 2 cells down, the upper one first. [all] is both's.
+
+[48]
+T_FLOOR    20 20 20   ...
+T_PILLAR   A1 A1 A1   WWW
+T_BLOCK    BB BB BB   rrr
+T_BURN     BA BA BA   yyy
+T_BOMB     20 E8 DE   ...
+T_DUD      20 E2 20   .w.
+T_FLAME_C  94 DB 94   yyy
+T_FLAME_H  94 94 94   yyy
+T_FLAME_V  20 95 20   .y.
+T_FLAME_L  C0 94 94   ryy
+T_FLAME_R  94 94 C2   yyr
+T_FLAME_U  20 C1 20   .r.
+T_FLAME_D  20 BF 20   .r.
+T_FIRE     20 46 20   rrr
+T_BOMBUP   20 42 20   bbb
+T_SPEED    20 53 20   ccc
+T_KICK     20 4B 20   ggg
+T_GLOVE    20 47 20   mmm
+# the arena's sides, and a bomb on its way
+WALL_L     8F         .
+WALL_R     88         .
+FLYING     E8         .
+
+[24]
+T_FLOOR    20 20      ..
+T_PILLAR   A1 A1      WW
+T_BLOCK    BB BB      rr
+T_BURN     BA BA      yy
+T_BOMB     DE E8      ..
+T_DUD      20 E2      .w
+T_FLAME_C  95 DB      yy
+T_FLAME_H  20 94      .y
+T_FLAME_V  95 95      yy
+T_FLAME_L  20 C0      .r
+T_FLAME_R  20 C2      .r
+T_FLAME_U  C1 95      ry
+T_FLAME_D  95 BF      yr
+T_FIRE     46 20      rr
+T_BOMBUP   42 20      bb
+T_SPEED    53 20      cc
+T_KICK     4B 20      gg
+T_GLOVE    47 20      mm
+# the arena's frame, and a bomb on its way
+WALL_L     8F         .
+WALL_R     88         .
+WALL_T     80         .
+WALL_B     87         .
+FLYING     E8         .
+
+[all]
+# a bomber is one cell: the little man standing, and striding
+FR_DOWN0   F0
+FR_DOWN1   F1
+FR_DOWN2   F1
+FR_UP0     F0
+FR_UP1     F1
+FR_UP2     F1
+FR_RIGHT0  F0
+FR_RIGHT1  F1
+FR_RIGHT2  F1
+FR_LEFT0   F0
+FR_LEFT1   F1
+FR_LEFT2   F1
+FR_WIN0    F0
+FR_WIN1    F1
+FR_DIE0    2A
+FR_DIE1    BC
+FR_DIE2    BA
+FR_DIE3    2E
+# the seats' colours; with no colour, the other players are their seats'
+# digits
+SEATS      w r c y
+MONO       31 32 33 34
+# a trophy (a cup)
+TROPHY     1E         y
+
+# The title's word, in pixels (# on): three rows of cells on both screens,
+# a pixel a cell across and half a cell down on the 48 x 12 one (the ROM's
+# half blocks), half a cell each way on the 24 x 24 one (its quarter blocks;
+# it has no three-quarter blocks, so those are its nearest, the triangles).
+[logo]
+COLOUR    r
+PIXELS    ###.#.#...#.###.##..#....#..###.###
+PIXELS    #...#.#...#..#..#.#.#...#.#.#....#.
+PIXELS    ##..#.#...#..#..##..#...#.#.###..#.
+PIXELS    #...#.#...#..#..#.#.#...###...#..#.
+PIXELS    #...#.#.#.#..#..#.#.#...#.#...#..#.
+PIXELS    #...###.###.###.##..###.#.#.###..#.

@@ -57,6 +57,23 @@ extern uint8_t kb_off;
 #ifndef TXT_PICK
 #define TXT_PICK "STICK: CHOOSE    FIRE: JOIN"
 #endif
+/* the room list: a room's row, and where its line's parts go (a narrow
+ * screen moves them: the C1P's) */
+#ifndef ROOM_ROW
+#define ROOM_ROW(idx) (5 + (idx) * 2)
+#endif
+#ifndef ROOM_MARK_COL
+#define ROOM_MARK_COL 2
+#endif
+#ifndef ROOM_NAME_AT
+#define ROOM_NAME_AT 4
+#endif
+#ifndef ROOM_COUNT_AT
+#define ROOM_COUNT_AT 18
+#endif
+#ifndef ROOM_PHASE_AT
+#define ROOM_PHASE_AT 24
+#endif
 
 void title(void)
 {
@@ -223,15 +240,15 @@ uint8_t table_list(void)
     for (i = 0; i < n; ++i) {
         t = tables[i];
         memset(b, ' ', 40);
-        memcpy(b + 4, t + 8, 12);
-        for (sel = 4; sel < 16; ++sel)
+        memcpy(b + ROOM_NAME_AT, t + 8, 12);
+        for (sel = ROOM_NAME_AT; sel < ROOM_NAME_AT + 12; ++sel)
             if (!b[sel])
                 b[sel] = ' ';
-        b[18] = '0' + t[20];
-        b[19] = '/';
-        b[20] = '0' + t[21];
-        phase_name(b + 24, t[22]);
-        gfx_text(5 + i * 2, 0, b, 0);
+        b[ROOM_COUNT_AT] = '0' + t[20];
+        b[ROOM_COUNT_AT + 1] = '/';
+        b[ROOM_COUNT_AT + 2] = '0' + t[21];
+        phase_name(b + ROOM_PHASE_AT, t[22]);
+        gfx_text(ROOM_ROW(i), 0, b, 0);
     }
     centre(22, TXT_PICK, 0, 40);
 #ifdef __AMIGA__
@@ -244,7 +261,7 @@ uint8_t table_list(void)
     sel = 0;
     for (;;) {
         for (i = 0; i < n; ++i)
-            gfx_text(5 + i * 2, 2, i == sel ? ">" : " ", 0);
+            gfx_text(ROOM_ROW(i), ROOM_MARK_COL, i == sel ? ">" : " ", 0);
         prev_dir = inp_dir;
 #ifdef __AMIGA__
         frame_wait(); input_poll(); input_take();

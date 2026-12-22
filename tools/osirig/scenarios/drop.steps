@@ -1,0 +1,9 @@
+; Our first frame lost (BOTS=3 PROXY=drop), as a real FujiNet loses it while
+; it dials: HELLO again until answered, and into the round.
+wait "PRESS SPACE" 60
+sleep 1
+key SPACE 0.2
+wait "2:" 150
+sleep 3
+shot @/round.ppm
+pass

@@ -23,9 +23,10 @@ FujiBlast is a bomb-maze game for two to four players over FujiNet. It runs on:
 - the Heathkit H89, under CP/M or HDOS;
 - the RCA Studio II, with the FujiNet cartridge (protocol 2);
 - the Tesla PMD 85 (models 1, 2, 2A and 3), with the FujiNet on its Becker port, in mono or colour (ColorACE, RGBM), with a MIF 85 for music — [build and run](docs/pmd85.md);
-- the ZX Spectrum (48K, 128K, +2, +2A and +3), with the FujiNet ZX Spectrum card, in NIRVANA+ multicolour, with AY music (beeper effects on a bare 48K) — [build and run](docs/zxspectrum.md).
+- the ZX Spectrum (48K, 128K, +2, +2A and +3), with the FujiNet ZX Spectrum card, in NIRVANA+ multicolour, with AY music (beeper effects on a bare 48K) — [build and run](docs/zxspectrum.md);
+- the Ohio Scientific Challenger 1P (and Superboard II), with the FujiNet C1P card, in the character ROM's glyphs on the 24x24 screen or the Series II's 48x12, with the 630 board's colour and tone — [build and run](docs/osic1p.md).
 
-All are played with a joystick (the Intellivision's hand controller, the Arcadia's disc, the Astrocade's handle, the Channel F's hand controller, the ColecoVision's stick, the 7800's, the 5200's; the Studio II's keypads); the Amiga, the Apple, the PC, the Adam and the MSX take the keyboard too, and the Odyssey 2's keyboard types a name. The PMD 85 is played on its keyboard, the ZX Spectrum on its keyboard or a Kempston joystick.
+All are played with a joystick (the Intellivision's hand controller, the Arcadia's disc, the Astrocade's handle, the Channel F's hand controller, the ColecoVision's stick, the 7800's, the 5200's; the Studio II's keypads); the Amiga, the Apple, the PC, the Adam and the MSX take the keyboard too, and the Odyssey 2's keyboard types a name. The PMD 85 is played on its keyboard, the ZX Spectrum on its keyboard or a Kempston joystick, the Challenger 1P on its keyboard or joystick 1.
 
 ## How to play
 
@@ -151,6 +152,10 @@ make nes               # r2r/nes/fujiblst.nes (the lib: tools/nes/mkfnlib.sh ~/W
 
 ```
 make zxspectrum        # r2r/zxspectrum/fujiblst.tap (the lib: tools/z80/mkfnlib.sh ~/Workspace/fnlib-zx build/fnlib-zx zxspectrum; z88dk from defoogi, m4 on the host; docs/zxspectrum.md)
+```
+
+```
+make osic1p-dist       # build/osic1p/fujiblst.65d: both screens' programs and the boot track (the lib: FNLIB_OSI, ~/Workspace/fnlib-osic1p; cc65; docs/osic1p.md)
 ```
 
 `make intv` builds IntyBASIC 1.5 from `~/Workspace/IntyBASIC` (`IB_SRC`) and needs `as1600` on the PATH. The art is `gfx/intv/*.png` (drawn by `tools/drawart_intv.py`, converted by `tools/mkgfx_intv.py`); the sounds are the Mockingboard's tables (`tools/mksnd_intv.py`).
@@ -413,6 +418,10 @@ An MMC3 image (mapper 4, 128K PRG, 16K CHR-RAM, 8K WRAM) that the FujiNet NES ca
 ## The ZX Spectrum
 
 A tape for the FujiNet ZX Spectrum card, which its CONFIG boots (48K, 128K, +2, +2A, +3): z88dk with zsdcc (`make zxspectrum`). Powered by NIRVANA+: the NIRVANA+ ENGINE by Einar Saukas, 8x2 multicolour in rows 1-22, the Adam's layout, the bombers its sprites; the arena's tiles and the sprites' moves drawn in its interrupt hook. Cold code in the card's RAM, AY music and sound (beeper effects on a bare 48K), the hot paths in Z80 assembly; about 10 passes a second in live play (a round with three bots). All of it in [docs/zxspectrum.md](docs/zxspectrum.md).
+
+## The Challenger 1P
+
+A `.65d` disk for the FujiNet C1P card, which its CONFIG boots (an 8K C1P or Superboard II: the card's RAM at $2000-$7FFF): cc65 (`make osic1p-dist`). Two programs, the stock 24x24 screen's and the Series II's 48x12, the boot track loading the one CONFIG's screen setting names. The arena, the bombers and the title are the character ROM's own glyphs, in the 630 board's colours when CONFIG has colour on; the 630's one tone plays the effects, the jingles and the round's drums and bass. The H89's link and renderer model on the card's pipe, its per-byte loops in 6502 assembly; 60 passes a second, 33-46 drawn, live against three bots. All of it in [docs/osic1p.md](docs/osic1p.md).
 
 ## Testing
 
@@ -679,3 +688,11 @@ tools/zxrig/play.sh [--model DRIVER] [--local]                         # play it
 ```
 
 - The scenarios: `live`, `walk`, `game`, `menus`, `cut`, `drop`, `burst`, `sound`, `titlesnd`, `title`, `scene`, `trail`, `merge`, `engine` (docs/zxspectrum.md). The guard fails a frame where the engine's interrupt didn't run exactly once.
+
+For the Challenger 1P (FujiNet Go OSI's headless runner with a few more steps, a private server in a network namespace; docs/osic1p.md):
+
+```
+tools/osirig/rig.sh tools/osirig/scenarios/game.steps OUT   # BOTS=3 PREFS=0-3 (24x24, 48x12, the same in colour)
+tools/osirig/matrix.sh                                      # every scenario in all four screen settings
+tools/osirig/play.sh [24|48] [color] [--local]              # play it in the GNOME app: the live server, or a private one's house bots
+```

@@ -1,0 +1,22 @@
+; A live round against the house bots (BOTS=3): the appkeys join dev1, the
+; bots' host starts once we're seated. Our bomber walks a little; the pass
+; rates are read in play.
+wait "PRESS SPACE" 60
+sleep 1
+key SPACE 0.2
+wait "OF 3" 90
+shot @/countdown.ppm
+sleep 5
+shot @/arena1.ppm
+rate @_osi_drawn@ 5 drawn
+rate @_osi_passes@ 5 passes
+hold D
+sleep 0.6
+release D
+hold S
+sleep 0.6
+release S
+shot @/arena2.ppm
+rate @_nst_bytes@ 5 netbytes
+dump
+pass

@@ -1,0 +1,26 @@
+; The menus (NAME=- ROOM=- BOTS=0): the title, the name asked for, the
+; server's rooms, a room's waiting room, back out to the rooms.
+wait "PRESS SPACE" 60
+sleep 2
+shot @/title.ppm
+key SPACE 0.2
+wait "LETTERS" 20
+sleep 1
+type OSI
+sleep 0.5
+shot @/name.ppm
+key RETURN 0.2
+wait "CHOOSE" 30
+sleep 2
+shot @/rooms.ppm
+key S 0.2
+sleep 0.5
+key SPACE 0.2
+wait "WAITING" 30
+sleep 2
+shot @/wait.ppm
+key ESC 0.2
+wait "CHOOSE" 30
+sleep 1
+dump
+pass

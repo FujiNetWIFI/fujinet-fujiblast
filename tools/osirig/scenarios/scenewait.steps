@@ -1,0 +1,5 @@
+; The waiting room scene (TEST_SCENE 2).
+wait "START" 60
+sleep 2
+shot @/a.ppm
+pass

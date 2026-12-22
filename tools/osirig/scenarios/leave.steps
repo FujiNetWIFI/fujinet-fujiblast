@@ -1,0 +1,18 @@
+; Out of everything (BOTS=0 ROOM=-): the rooms, into one, ESC back to the
+; rooms, ESC to quit: the ROM's prompt (its D boots CONFIG only once the
+; card's firmware has fujinet-firmware #2839; before, the game again).
+wait "PRESS SPACE" 60
+sleep 1
+key SPACE 0.2
+wait "CHOOSE" 30
+sleep 1
+key SPACE 0.2
+wait "WAITING" 30
+sleep 1
+key ESC 0.2
+wait "CHOOSE" 30
+sleep 1
+key ESC 0.2
+wait "D/C/W/M" 20
+dump
+pass

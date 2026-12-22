@@ -1,0 +1,13 @@
+; The link cut in the middle of a round (BOTS=3 PROXY="cut 45"): CONNECTION
+; LOST, the call again, our seat back in the round.
+wait "PRESS SPACE" 60
+sleep 1
+key SPACE 0.2
+wait "2:" 150
+wait "TRYING AGAIN" 90
+shot @/lost.ppm
+wait "2:" 90
+sleep 3
+shot @/back.ppm
+peek @_my_seat@ 1
+pass

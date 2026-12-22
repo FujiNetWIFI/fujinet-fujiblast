@@ -77,10 +77,10 @@ void __fastcall__ spr_arena_m(uint8_t n);
 extern uint8_t w_on[4], w_x[4], w_y[4], w_fr[4], w_seat[4], w_big[4];
 #define spr_arena(n, x, y, frame, seat) \
     (w_on[n] = 1, w_x[n] = SPR_X0 + ((x) >> SPR_XS), w_y[n] = SPR_Y0 + (y), w_fr[n] = (frame), w_seat[n] = (seat), w_big[n] = 0)
-#elif defined(__H89__)
+#elif defined(__H89__) || defined(__OSIC1P__)
 /* The H89's sets the bomber's wants too, laid out only when the screen is
  * sent (src/h89/gfx.c): a 2 MHz Z80 can't afford a call of five arguments
- * for each seat every jiffy. */
+ * for each seat every jiffy. (The C1P's too: src/osic1p/gfx.c.) */
 extern uint8_t w_on[4], w_x[4], w_y[4], w_fr[4], w_seat[4];
 #define spr_arena(n, x, y, frame, seat) \
     (w_on[n] = 1, w_x[n] = (x), w_y[n] = (y), w_fr[n] = (frame), w_seat[n] = (seat))
@@ -110,6 +110,13 @@ extern uint8_t zx_son[], zx_sx[], zx_sy[], zx_sfr[], zx_sseat[], zx_sbig[];
 #define spr_arena(n, x, y, frame, seat) \
     (zx_son[n] = 1, zx_sx[n] = 40 + (x), zx_sy[n] = 8 + (y), zx_sfr[n] = (frame), zx_sseat[n] = (seat) & 3, \
      zx_sbig[n] = 0)
+#endif
+
+#if defined(__OSIC1P__) && OSI_LAYOUT == 48
+/* The room list's rows on the C1P's 48 x 12 (src/osic1p/gfx.c: rows that
+ * land on 8 rows of its 12). (At the end too, as the Spectrum's.) */
+extern const uint8_t osi_room_row[];
+#define ROOM_ROW(idx) osi_room_row[idx]
 #endif
 
 #endif

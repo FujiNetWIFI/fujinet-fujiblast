@@ -1,0 +1,5 @@
+; A results scene (TEST_SCENE 3: a round's end; 4: the game's): waits for the clock line.
+wait " IN " 60
+sleep 2
+shot @/a.ppm
+pass

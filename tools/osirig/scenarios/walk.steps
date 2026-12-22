@@ -1,0 +1,29 @@
+; Our bomber walks (BOTS=3): where it is before and after each held key (move.c's
+; mv_x, mv_y), then a bomb (pend_tile, our bomb before the server has it).
+wait "PRESS SPACE" 60
+sleep 1
+key SPACE 0.2
+wait "2:" 150
+sleep 1
+peek @_mv_x@ 1
+peek @_mv_y@ 1
+hold D
+sleep 1
+release D
+peek @_mv_x@ 1
+peek @_mv_y@ 1
+hold S
+sleep 1
+release S
+peek @_mv_x@ 1
+peek @_mv_y@ 1
+hold JOY LEFT
+sleep 0.5
+release JOY LEFT
+peek @_mv_x@ 1
+key SPACE 0.1
+peek @_pend_tile@ 1
+shot @/bomb.ppm
+sleep 0.3
+peek @_pend_tile@ 1
+pass

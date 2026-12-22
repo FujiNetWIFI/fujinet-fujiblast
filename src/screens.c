@@ -27,6 +27,12 @@
 #ifndef HINT_LEAVE
 #define HINT_LEAVE "ESC: LEAVE    M: SOUND"
 #endif
+#ifndef TXT_FULL
+#define TXT_FULL "WATCHING: THE ROOM IS FULL"
+#endif
+#ifndef TXT_WAIT_HOST
+#define TXT_WAIT_HOST "WAITING FOR THE HOST TO START"
+#endif
 
 uint8_t prev_dir;
 
@@ -136,9 +142,9 @@ void wait_state(void)
         gfx_text(20, 23, HINT_LR, 0);
     gfx_clear_row(22);
     if (my_seat == NONE)
-        centre(22, "WATCHING: THE ROOM IS FULL", 0, 40);
+        centre(22, TXT_FULL, 0, 40);
     else if (my_seat != host)
-        centre(22, "WAITING FOR THE HOST TO START", 0, 40);
+        centre(22, TXT_WAIT_HOST, 0, 40);
     else if (n < 2)
         centre(22, "WAITING FOR PLAYERS", 0, 40);
     else

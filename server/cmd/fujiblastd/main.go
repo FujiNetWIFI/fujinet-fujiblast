@@ -6,7 +6,7 @@
 // Lobby listing is off unless FUJIBLAST_LOBBY is qa, prod or a lobby URL;
 // then FUJIBLAST_SERVER_URL (tcp://host:9910/) and FUJIBLAST_CLIENT_ATARI
 // (tnfs://host/path/fujiblst.atr), _APPLE2, _MSDOS, _INTV, _ADAM, _O2, _ARCADIA, _ASTROCADE, _CHANNELF, _COLECO, _ATARI2600, _ATARI7800, _ATARI5200, _COCO, _NES, _SMS, _H89, _MSX, _STUDIO2, _PMD85
-// and _ZXSPECTRUM (the lobby's "spectrum") say what it lists.
+// _ZXSPECTRUM (the lobby's "spectrum") and _OSIC1P (the Challenger 1P) say what it lists.
 //
 // House bots (-bots / FUJIBLAST_BOTS, default blast1=1,blast2=2,blast3=3) sit
 // at the public tables; a person is the host, the bots never start a game.
@@ -120,6 +120,9 @@ func main() {
 		}
 		if u := os.Getenv("FUJIBLAST_CLIENT_ZXSPECTRUM"); u != "" {
 			cfg.Clients = append(cfg.Clients, lobby.Client{Platform: "spectrum", URL: u})
+		}
+		if url := os.Getenv("FUJIBLAST_CLIENT_OSIC1P"); url != "" {
+			cfg.Clients = append(cfg.Clients, lobby.Client{Platform: "osic1p", URL: url})
 		}
 		pub := lobby.New(cfg)
 		s.OnChange = func(ti server.TableInfo) { pub.Notify(lobby.Table{ID: ti.ID, Name: ti.Name, Players: ti.Seated}) }

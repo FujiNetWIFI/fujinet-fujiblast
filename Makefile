@@ -23,6 +23,7 @@
 #   make h89-hdos                  r2r/h89-hdos/fujiblst.h8d (Heathkit H89, HDOS 2.0: FUJIBLST.ABS on an H17 disk)
 #   make pmd85                     r2r/pmd85/fujiblst.rmm (Tesla PMD 85, the FujiNet module)
 #   make zxspectrum                r2r/zxspectrum/fujiblst.tap (ZX Spectrum 48K-+3, the FujiNet card; NIRVANA+)
+#   make osic1p-dist               build/osic1p/fujiblst.65d (Challenger 1P, the FujiNet card; 24x24 and 48x12)
 #   defoogi make atari             the same in the toolchain container
 #   make SERVER=host:9910          server used when the lobby gave none (remembered)
 #   make server                    server/fujiblastd and server/blastbot (Go)
@@ -40,7 +41,7 @@ PLATFORMS = atari apple2 msdos adam msxrom atari7800 atari5200 nes sms coco h89-
 # their Z80 other-players walker); src/h89 and gen/h89 are both H89 systems';
 # src/mos6502 (the 6502 other-players walker) is the cc65 builds'
 PLATFORM_COMBOS = adam+=tms9918 msxrom+=tms9918,msx h89-cpm+=h89 h89-hdos+=h89 zxspectrum+=tms9918 \
-                  atari+=mos6502 atari5200+=mos6502 atari7800+=mos6502 apple2+=mos6502 nes+=mos6502
+                  atari+=mos6502 atari5200+=mos6502 atari7800+=mos6502 apple2+=mos6502 nes+=mos6502 osic1p+=mos6502
 
 SRC_DIRS = src src/%PLATFORM% gen/%PLATFORM%
 EXTRA_INCLUDE = src src/platform-specific gen
@@ -694,6 +695,62 @@ gen/atari5200/music.s: tools/mkmus_atari.py tools/mus.py music/play.txt
 # the round's music, in bank 1 (SOUND, SNDDATA) with the POKEY player
 gen/atari7800/music.s: tools/mkmus_atari.py tools/mus.py music/play.txt
 	$(PYTHON) tools/mkmus_atari.py music/play.txt gen/atari7800 SNDDATA
+
+# ---- Ohio Scientific Challenger 1P (Superboard II) with the FujiNet card -------
+# cc65. Not in PLATFORMS: fujinet-lib main has no osic1p target yet, so
+# FUJINET_LIB is a checkout that has it. One source, two programs:
+# OSI_LAYOUT is the screen the program draws for, 24 (the stock 24x24) or 48
+# (the Series II's 48x12), and a build makes r2r/osic1p/fujiblst.bin for it;
+# tools/osi/build.sh builds both and packs them with a boot track that
+# picks one from the layout CONFIG saved on the card (build/osic1p/
+# fujiblst.65d). The art is the character ROM's glyphs (gfx/osi/art.txt,
+# tools/mkgfx_osi.py). The program loads at $1000 and needs the card's RAM
+# at $2000-$7FFF (an 8K C1P); below it, $0200-$0FFF holds the screen's
+# shadow and the link's buffers. Memory: src/osic1p/fujiblst.cfg.
+#   make FUJINET_LIB=<fujinet-lib checkout> PLATFORMS=osic1p OSI_LAYOUT=48 osic1p
+OSI_LAYOUT ?= 24
+FNLIB_OSI ?= $(HOME)/Workspace/fnlib-osic1p
+ifeq ($(PLATFORM),osic1p)
+  FUJINET_LIB = $(FNLIB_OSI)
+  EXTRA_INCLUDE += gen/osic1p
+endif
+CFLAGS_EXTRA_OSIC1P += -Os -Cl -DOSI_LAYOUT=$(OSI_LAYOUT) -DPLAT_MUSIC -DPLAT_SEATS_WHEN_DRAWN -DPLAT_FAST_SEAT \
+                       -DPLAT_EX_ASM -DPLAT_COMMIT_SPAN -DPLAT_MAP_NEXT -DPLAT_MAP_SPAN -DQUIT_ROOMS \
+                       -DQUIT_HINT='"ESC: QUIT"' -DTXT_PRESS='"PRESS SPACE"' \
+                       -DTXT_START='"PRESS SPACE TO START"' -DHINT_LR='"(A/D)"'
+ifeq ($(OSI_LAYOUT),24)
+  CFLAGS_EXTRA_OSIC1P += -DTAGLINE='"BOMBS AND BLASTS FOR 2-4"' -DNAME_HELP='"LETTERS, DIGITS, RETURN"' \
+                         -DTXT_PICK='"W/S: CHOOSE  SPACE: JOIN"' -DTXT_FULL='"WATCHING: ROOM IS FULL"' \
+                         -DTXT_WAIT_HOST='"WAITING FOR THE HOST"' -DROOM_MARK_COL=8 -DROOM_NAME_AT=9 \
+                         -DROOM_COUNT_AT=21 -DROOM_PHASE_AT=25
+else
+  CFLAGS_EXTRA_OSIC1P += -DTXT_PICK='"W/S: CHOOSE    SPACE: JOIN"'
+endif
+ifneq ($(TEST_SCENE),)
+  CFLAGS_EXTRA_OSIC1P += -DTEST_SCENE=$(TEST_SCENE) -DTEST_ARG=$(or $(TEST_ARG),0)
+else
+  CFLAGS_EXTRA_OSIC1P += -DPLAT_NO_TEST
+endif
+# the shared modules' variables below the program ($0200-$0FFF, cleared at
+# start-up by plat.c): main RAM is nearly full
+OSIOBJ = build/$(PRODUCT)/osic1p/src
+$(OSIOBJ)/net.o $(OSIOBJ)/play.o $(OSIOBJ)/appkey.o $(OSIOBJ)/screens.o $(OSIOBJ)/menus.o: \
+    CFLAGS += --bss-name LOWBSS
+LDFLAGS_EXTRA_OSIC1P += -C src/osic1p/fujiblst.cfg --start-addr 0x1000 -m $(CURDIR)/build/fujiblst-osic1p-$(OSI_LAYOUT).map
+EXECUTABLE_EXTRA_DEPS_OSIC1P += src/osic1p/fujiblst.cfg gen/osic1p/gfxdata.c gen/osic1p/music.c
+
+.PHONY: gen-osic1p osic1p-dist
+gen-osic1p: gen/config.h gen/osic1p/gfxdata.c gen/osic1p/music.c
+r2r/osic1p/$(PRODUCT): gen-osic1p
+gen/osic1p/gfxdata.c gen/osic1p/gfxcodes.h&: tools/mkgfx_osi.py gfx/osi/art.txt
+	$(PYTHON) tools/mkgfx_osi.py gen/osic1p
+# the round's music: ch1 (drums and bass) on the 630's one voice
+gen/osic1p/music.c: tools/mkmus_osi.py tools/mus.py music/play.txt
+	$(PYTHON) tools/mkmus_osi.py music/play.txt gen/osic1p
+
+# both layouts and the boot track: build/osic1p/fujiblst.65d
+osic1p-dist:
+	FNLIB_OSI=$(FNLIB_OSI) SERVER=$(SERVER) tools/osi/build.sh
 
 # ---- ZX Spectrum (48K, 128K, +2, +2A, +3) with the FujiNet card ----------------
 # z88dk +zx with zsdcc, from defoogi unless installed (tools/z80/z88dk). The

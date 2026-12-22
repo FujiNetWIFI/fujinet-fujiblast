@@ -1,0 +1,10 @@
+; The bench (a TEST_SCENE 5 disk): four walking, two rows blowing up and
+; clearing every second; the passes drawn and made up over 10 s.
+wait "OF 5" 60
+sleep 3
+shot @/a.ppm
+rate @_osi_drawn@ 10 drawn
+rate @_osi_passes@ 10 passes
+rate @_osi_skip@ 10 skipped
+peek @_osi_stall@ 1
+pass
