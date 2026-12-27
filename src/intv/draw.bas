@@ -49,7 +49,7 @@ END
 
 ' The arena's cards (GRAM 22-44), animated from then on.
 gfx_arena_gram: PROCEDURE
-    IF gram_set = 1 THEN RETURN
+    IF gram_set = 1 THEN anim_on = 1 : RETURN    ' (results_enter stopped it)
     anim_on = 0
     DEFINE G_TILE0, 16, gram_arena
     WAIT
