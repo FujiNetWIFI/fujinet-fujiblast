@@ -1,0 +1,39 @@
+# FujiBlast's icon in the Apple IIgs's Finder: a robot bomber beside a lit
+# bomb. tools/apple2gs/mkicon.py makes the icon file. Original art.
+#
+# A dot is outside the icon; a digit is a colour. The Finder's screen shows
+# each as two dots side by side, the first black, red, green or white (0, 4,
+# 8, C), the second black, blue, yellow or white (+0, 1, 2, 3): 6 is
+# orange, 4 dark red, 1 dark blue, D light blue, F white, 3 and C greys.
+# More than 18 rows, and the first row of a window cuts the top off.
+
+big
+.....000000.............
+...00DDDDDD00.......E6..
+..0DDFFDDDDDD0.....6F6..
+.0DDFFDDDDDDDD0...0.E...
+.0DDDDDDDDDDDD0..0......
+.0000000000000000.......
+.00FF00FF00F0000........
+.0D0000000000D0000000...
+..0DDDDDDDDDD000000000..
+...01DDDDDD10000FF00000.
+.00111111111000FF0000000
+0DD0111111110000F0000000
+0DD011166111000000000000
+.0001111111100000000000.
+....011001100.00000000..
+....011001100..000000...
+...0330..03300..........
+...0000..00000..........
+
+small
+...0000.....
+..0DDDD0..6.
+.0DFDDDD0.0.
+.00000000.0.
+.0F0F0000000
+..0DDDD0F000
+.01111100000
+..0110.0000.
+..0000......

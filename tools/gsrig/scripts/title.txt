@@ -1,0 +1,9 @@
+# the title and the rooms (ROOM= BOTS=0): what a fresh start shows
+wait 60
+wait 600
+regs
+text
+snap title
+key 13
+wait 240
+snap rooms

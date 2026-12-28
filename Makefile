@@ -1,7 +1,7 @@
 # FujiBlast for FujiNet 8-bit computers (MekkoGX).
 #
 #   make atari                     r2r/atari/fujiblst.atr (48K Atari 400/800, XL/XE)
-#   make apple2                    r2r/apple2/fujiblst.po (128K //e, //c, IIgs; high-res)
+#   make apple2                    r2r/apple2/fujiblst.po (128K //e, //c: high-res; IIgs: Super Hi-Res)
 #   make msdos                     r2r/msdos/fujiblst.img (128K PC, XT or PCjr with CGA; FUJIBVGA.EXE for VGA/MCGA)
 #   make adam                      r2r/adam/fujiblst.ddp (Coleco Adam; TMS9918A)
 #   make msxrom                    r2r/msxrom/fujiblst[ASCII8].rom (MSX, a FujiNet user ROM; TMS9918A)
@@ -99,12 +99,27 @@ A2OVL = -Dtitle=ov_title -Dname_entry=ov_name_entry -Dtable_list=ov_table_list \
         -Dappkey_save_room=ov_appkey_save_room -Dappkey_clear_room=ov_appkey_clear_room
 $(A2OBJ)/menus.o $(A2OBJ)/appkey.o: CFLAGS += --code-name OVERLAY --rodata-name OVERLAY $(A2OVL)
 
-# FUJIBLST.SYSTEM is our own loader (tools/a2loader): it skips the HGR
-# pages' zeros in the file, so the program can run up to $BE00.
+# FUJIBLST.SYSTEM is our own loader (tools/a2loader): it starts FUJIBLGS on
+# a IIgs, FUJIBLST (put on the disk without its HGR pages' zeros) on the
+# others, and lets a program run up to $BE00. FUJIBLGS, Super Hi-Res and the
+# Ensoniq's sound, and its Finder icon are tools/apple2gs/build.mk's.
+# ProDOS boots the first .SYSTEM file on the disk. (ac gives no error on a
+# full disk: each file is read back.)
+A2FILES = build/a2loader.bin:FUJIBLST.SYSTEM build/fujiblst.nop:FUJIBLST $(EXECUTABLE).gfx:FUJIBLST.GFX \
+          build/apple2gs/fujiblgs:FUJIBLGS build/apple2gs/fujiblst.icn:ICONS/FUJIBLST.ICONS
 apple2/disk-post:: build/a2loader.bin
-	ac -p $(DISK) FUJIBLST.GFX BIN 0x0800 < $(EXECUTABLE).gfx
+	$(MAKE) --no-print-directory -f tools/apple2gs/build.mk FUJINET_LIB=$(FUJINET_LIB)
+	$(PYTHON) tools/a2loader/nopages.py $(EXECUTABLE) build/fujiblst.nop
+	ac -d $(DISK) FUJIBLST
 	ac -d $(DISK) FUJIBLST.SYSTEM
 	ac -p $(DISK) FUJIBLST.SYSTEM SYS 0x2000 < build/a2loader.bin
+	ac -p $(DISK) FUJIBLST BIN 0x0803 < build/fujiblst.nop
+	ac -p $(DISK) FUJIBLST.GFX BIN 0x0800 < $(EXECUTABLE).gfx
+	ac -p $(DISK) FUJIBLGS BIN 0x0803 < build/apple2gs/fujiblgs
+	ac -p $(DISK) ICONS/FUJIBLST.ICONS ICN 0x0000 < build/apple2gs/fujiblst.icn
+	@ac -l $(DISK) | tail -10
+	@for f in $(A2FILES); do ac -g $(DISK) $${f#*:} | cmp - $${f%%:*} || \
+	  { echo "$(DISK): $${f#*:} is not whole (the disk is full?)"; rm -f $(DISK); exit 1; }; done
 
 build/a2loader.bin: tools/a2loader/loader.s tools/a2loader/loader.cfg
 	@mkdir -p build

@@ -1,0 +1,21 @@
+until @test_hook+1 0xC3 900
+wait 60
+btn 0 1
+wait 6
+btn 0 0
+until @st 2 900
+wait 5
+peek @mv_x 2
+joy -32768 0
+wait 40
+joy 0 0
+peek @mv_x 2
+joy 0 -32768
+wait 40
+joy 0 0
+peek @mv_x 2
+btn 0 1
+wait 6
+btn 0 0
+wait 10
+snap joy

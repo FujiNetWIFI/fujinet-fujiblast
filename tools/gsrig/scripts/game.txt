@@ -1,0 +1,32 @@
+# a whole game of two rounds with bots, ours staying in a corner: every
+# screen from the title to the last trophies and the room again
+until @test_hook+1 0xC3 900
+wait 60
+key 13
+wait 60
+until @st 2 900
+wait 60
+key m
+wait 5
+peek @snd_muted
+key m
+key m
+wait 5
+peek @snd_muted
+until @st 3 12000
+wait 40
+snap roundend
+until @st 2 1800
+wait 60
+snap round2
+until @st 4 12000
+wait 40
+snap gameover
+until @st 0 1800
+wait 60
+snap room
+peek @frame_count 2
+peek @renders 2
+key 27
+wait 120
+snap left

@@ -4,7 +4,7 @@ FujiBlast is a bomb-maze game for two to four players over FujiNet. It runs on:
 
 - the Amiga (68000, OCS/ECS, 1 MB) using FujiNet NIO — [build and run](docs/amiga.md);
 - the Atari 400/800/XL/XE with 48K;
-- the Apple II in high-res (a 128K //e, //c or IIgs: the art lives in aux RAM);
+- the Apple II in high-res (a 128K //e or //c: the art lives in aux RAM), and on the same disk the Apple IIgs in Super Hi-Res;
 - MS-DOS on an IBM PC, XT or PCjr (or compatible) with CGA and 128K, down to a 4.77 MHz 8088; and on a VGA or MCGA (the PS/2 Model 25/30 and up) in 256 colours;
 - the Intellivision, with the FujiNet cartridge;
 - the Coleco Adam (TMS9918A);
@@ -52,6 +52,7 @@ All the art and music are original. `gfx/*.png` is the master sheet that every p
 | `src/amiga/` | The NIO-only Amiga client: OS-managed OCS graphics, keyboard/joystick, Paula audio and released NIO 0.2.0. |
 | `src/atari/` | The Atari implementation: cc65, ANTIC mode 4, players and missiles, netstream. |
 | `src/apple2/` | The Apple II implementation: cc65, high-res (the menus on both pages, the arena on one), a blitter in the language card, SmartPort, the Mockingboard. |
+| `src/apple2gs/` | The Apple IIgs's program: Super Hi-Res drawn by the 65816 in bank 1 (`engine.s`), the Ensoniq's sound (`snd.s`), the clock. The game, the keys and the link are `src/` and `src/apple2/`'s. |
 | `src/msdos/` | The MS-DOS implementation: Open Watcom, FUJINET.SYS's serial port driven by interrupt, the PC speaker; the screen in `cga/` (CGA's 320x200 4-colour mode, FUJIBLST.EXE) or `vga/` (mode 13h, 256 colours, FUJIBVGA.EXE). |
 | `src/intv/` | The Intellivision client: the C client again in IntyBASIC, its hot loops in CP1610 assembly; the cartridge's mailbox. |
 | `src/adam/` | The Coleco Adam implementation: z88dk and zsdcc, Graphics II as a character map, two sprites a bomber, the SN76489, the FujiNet's DCB driven by hand. |
@@ -176,10 +177,12 @@ make osic1p-dist       # build/osic1p/fujiblst.65d: both screens' programs and t
 
 The MS-DOS disk holds two programs, `FUJIBLST.EXE` (CGA) and `FUJIBVGA.EXE` (VGA and MCGA), built from the same sources but for the screen (mekkogx `PRODUCTS`). `AUTOEXEC.BAT` runs `FBSEL.COM` (`tools/dos/fbsel.asm`), which types the one for the machine into the keyboard buffer: `FUJIBVGA` when INT 10h AX=1A00h reports a VGA or an MCGA, `FUJIBLST` otherwise. `FUJIBVGA` run by hand without either hands over to `FUJIBLST` the same way. The CGA art is `gfx/cga/*.png` (drawn by `tools/drawart_cga.py`, converted by `tools/mkgfx_cga.py`); the VGA art is `gfx/vga/*.png` (drawn by `tools/drawart_vga.py`, previews with `--preview DIR`; converted by `tools/mkgfx_vga.py`), its 256 colours laid out in `tools/vgapal.py`; both use `gfx/namco.bin`, the Namco arcade font.
 
-The Apple II disk holds three files:
+The Apple II disk holds, beside ProDOS, five files:
 - `FUJIBLST.SYSTEM`, our own loader (`tools/a2loader`)
 - `FUJIBLST`, the program
 - `FUJIBLST.GFX`, which goes to aux RAM: the art (`gfx/hgr/*.png`, made by `tools/drawart_hgr.py` from the 16-colour art in `gfx/dhgr/`, converted by `tools/mkgfx_hgr.py`), the Mockingboard's sounds and the menus' overlay
+- `FUJIBLGS`, the Apple IIgs's program (`tools/apple2gs/build.mk`): three pieces packed with ZX0, which the loader unpacks. Its art is `gfx/shr/*.png` and `palettes.txt` (made by `tools/drawart_shr.py` from the VGA art, converted by `tools/mkgfx_shr.py`), its sounds `tools/apple2gs/mksnd.py`'s (the round's music from `music/play.txt`)
+- `ICONS/FUJIBLST.ICONS`, the picture GS/OS's Finder shows for `FUJIBLST.SYSTEM` (`gfx/finder-icon.txt`)
 
 The Apple II's speed is timed on test scene 5 (four walking, blasts every second): `BOTS=0 ROOM= tools/a2rig/rig.sh tools/a2rig/bench4.txt OUTDIR`.
 
@@ -196,7 +199,7 @@ server/blastbot -addr localhost:9910 -table dev1 -n 3 -start 4
 
 ## The Apple II
 
-- **Machine:** a 128K //e (Rev B board or later), //c or IIgs.
+- **Machine:** a 128K //e (Rev B board or later) or //c. A IIgs has its own version, below; H held down as the disk starts gives it this one.
 - **Keys:** the arrows or I/J/K/L walk. Space, Open-Apple or Solid-Apple is fire. ESC leaves the table (on the title and the room list it goes back to the lobby); M cycles all the sound, effects only, none.
 - **Music:** the round's loop (`music/play.txt`, `tools/mkmus_dos.py` -> `gen/msdosmus/music.c`, ~370 bytes) plays ch1 only (the bass, the kick as a falling thump, snare and hat as noise) on the speaker's one voice, from the timer interrupt (`mus_step` in `src/msdos/sound.c`). An effect or a jingle takes the speaker over it and the loop goes on in time underneath; a jingle ends it. `make msdos DOS_OCTAVES=2` moves the bass up another octave (default 1: E1 is 41 Hz).
 - **Joystick:** read if one is centred at start-up.
@@ -205,6 +208,16 @@ server/blastbot -addr localhost:9910 -table dev1 -n 3 -start 4
   - The game logic runs 60 times a second, as on the Atari.
   - With four bombers moving, a 1 MHz Apple redraws about 8 to 10 times a second.
   - On a //e the blank is polled, so the game resets its clock from the server's round timer.
+
+### The Apple IIgs (FUJIBLGS)
+
+- **Machine:** any IIgs, ROM 01 or 03, its own 256K. The disk's loader sees which machine it is on.
+- **From GS/OS:** the disk has an icon for the game. Started by it, ESC on the title goes back to the Finder; booted, to the lobby.
+- **Screen:** Super Hi-Res, 320x200, 16 colours a line from 16 palettes. In the arena a line's palette goes by its place in the tile, so each line of a tile has colours fitted to it; the menus' skies change palette down the screen. About 37 colours show in the arena, 70 on the title. The fire flickers by its two palette entries.
+- **Drawing:** in bank 1 with the shadow off, then copied over itself with it on, so nothing blinks.
+- **Sound:** the Ensoniq plays the effects, the jingles and the round's music, each on voices of its own. M cycles all, no round music, none.
+- **Keys and joystick:** as the Apple II's.
+- **Speed:** the logic runs 60 times a second (50 Hz machines too). In the rig it redraws about 59 times a second on test scene 5.
 
 ## MS-DOS
 
@@ -444,6 +457,7 @@ tools/a2rig/rig.sh SCRIPT OUTDIR
 ```
 
 - `a2sim.py` runs the same scenes in MAME's enhanced //e. The Mockingboard is there by default.
+- `gsrig/` is the Apple IIgs's (GSplus's core, a private patched copy, with the same FujiNet): `rig.sh SCRIPT OUTDIR` plays live, `check.py` puts the arena in screen memory beside the art, `prof.py` says where the time goes, `sounds.py` records each sound alone, `finder.sh` starts the game from GS/OS's Finder.
 - `a2rig/rig.sh` plays live in a network namespace: the server, bots, and AppleWin's core with an in-process FujiNet over SmartPort, both from a built `fujinet-go-apple2-desktop`.
   - Its scripts can take screenshots, record sound and profile the 6502.
   - AppleWin answers SmartPort calls in no emulated time, so a real Apple spends a little more time on the bus than the rig shows.

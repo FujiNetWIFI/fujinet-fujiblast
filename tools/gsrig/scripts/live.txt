@@ -1,0 +1,92 @@
+# a table with bots, the room from the lobby's key: the title, the waiting
+# room, the count, a round (walking and bombing)
+until @test_hook+1 0xC3 900
+wait 60
+key 13
+wait 90
+snap wait
+until @st 1 900
+wait 30
+snap count
+until @st 2 900
+wait 5
+snap arena1
+dump arena1.e1 0xE12000 0x8000
+dump arena1.b1 0x012000 0xA000
+dump arena1.b0 0 0xC000
+keydown 21
+wait 25
+keyup 21
+key 32
+keydown 8
+wait 40
+keyup 8
+snap arena2
+dump arena2.e1 0xE12000 0x8000
+dump arena2.b1 0x012000 0xA000
+dump arena2.b0 0 0xC000
+wait 100
+snap arena3
+dump arena3.e1 0xE12000 0x8000
+dump arena3.b1 0x012000 0xA000
+dump arena3.b0 0 0xC000
+key 32
+wait 90
+snap arena4
+dump arena4.e1 0xE12000 0x8000
+dump arena4.b1 0x012000 0xA000
+dump arena4.b0 0 0xC000
+wait 140
+snap arena5
+dump arena5.e1 0xE12000 0x8000
+dump arena5.b1 0x012000 0xA000
+dump arena5.b0 0 0xC000
+# on with the round
+wait 60
+dump live0.e1 0xE12000 0x8000
+dump live0.b1 0x012000 0xA000
+dump live0.b0 0 0xC000
+wait 60
+dump live1.e1 0xE12000 0x8000
+dump live1.b1 0x012000 0xA000
+dump live1.b0 0 0xC000
+wait 60
+dump live2.e1 0xE12000 0x8000
+dump live2.b1 0x012000 0xA000
+dump live2.b0 0 0xC000
+wait 60
+dump live3.e1 0xE12000 0x8000
+dump live3.b1 0x012000 0xA000
+dump live3.b0 0 0xC000
+wait 60
+dump live4.e1 0xE12000 0x8000
+dump live4.b1 0x012000 0xA000
+dump live4.b0 0 0xC000
+wait 60
+dump live5.e1 0xE12000 0x8000
+dump live5.b1 0x012000 0xA000
+dump live5.b0 0 0xC000
+wait 60
+dump live6.e1 0xE12000 0x8000
+dump live6.b1 0x012000 0xA000
+dump live6.b0 0 0xC000
+wait 60
+dump live7.e1 0xE12000 0x8000
+dump live7.b1 0x012000 0xA000
+dump live7.b0 0 0xC000
+wait 60
+dump live8.e1 0xE12000 0x8000
+dump live8.b1 0x012000 0xA000
+dump live8.b0 0 0xC000
+wait 60
+dump live9.e1 0xE12000 0x8000
+dump live9.b1 0x012000 0xA000
+dump live9.b0 0 0xC000
+wait 60
+dump live10.e1 0xE12000 0x8000
+dump live10.b1 0x012000 0xA000
+dump live10.b0 0 0xC000
+wait 60
+dump live11.e1 0xE12000 0x8000
+dump live11.b1 0x012000 0xA000
+dump live11.b0 0 0xC000

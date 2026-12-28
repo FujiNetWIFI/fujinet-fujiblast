@@ -15,4 +15,10 @@ void frame_wait(void);
 
 uint8_t plat_rand(void);
 
+#ifdef APPLE2GS
+/* "ESC: LOBBY", or QUIT if the IIgs's Finder started us (src/apple2gs/plat.c) */
+extern const char *quit_hint;
+#define QUIT_HINT quit_hint
+#endif
+
 #endif

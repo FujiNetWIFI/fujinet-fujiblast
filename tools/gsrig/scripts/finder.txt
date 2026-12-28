@@ -1,0 +1,35 @@
+# tools/gsrig/finder.sh: the game's icon in its window
+wait 1500
+key 36
+wait 1500
+settle 300 12000
+snap f0-desk
+dbl 569 137
+wait 300
+settle 200 6000
+snap f1-window
+# started by it: the title (ESC: QUIT), the room from the lobby's key, out
+# to the rooms, the title and the Finder, and in again
+dbl 185 50
+wait 1200
+snap f2-title
+key 36
+wait 400
+snap f3-room
+key 0x35
+wait 300
+snap f4-rooms
+key 0x35
+wait 1500
+settle 300 12000
+snap f5-out
+key 36
+wait 1500
+settle 300 12000
+snap f6-finder
+dbl 569 137
+wait 300
+settle 200 6000
+dbl 185 61
+wait 1200
+snap f7-again
