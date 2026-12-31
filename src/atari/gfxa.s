@@ -33,6 +33,9 @@
         .export _dsp_init, _dsp_dma, _anim, _dlist, _dli_list
         .export _rw_chb, _rw_bk, _rw_c0, _rw_c1, _rw_c2, _rw_c3
         .export _spr_x, _spr_y, _spr_fr, _spr_big, _spr_col, _spr_flush
+.ifndef __ATARI5200__
+        .export _vbi_owed, vbi_rest
+.endif
         .import _snd_vbi, _spr_frames, _spr_visor, _spr_visor_x
 .ifdef __ATARI5200__
         .import vbi_body, vbi_exit      ; crt0.s: the BIOS's VBI past its pushes; its end
@@ -68,6 +71,10 @@ _rw_c3:  .res ROWS
 _dli_list: .res ROWS
 dli_idx: .res 1
 anim_t:  .res 1
+.ifndef __ATARI5200__
+_vbi_owed:  .res 1      ; $80: vbi_rest is still to be done
+masked:     .res 1      ; not 0: this VBI interrupted code with IRQs off
+.endif
 anim_page: .res 1
 nx_chb:  .res 1
 nx_bk:   .res 1
@@ -224,7 +231,13 @@ vbi:
         tsx                     ; the stack: Y X A P PCL PCH
         lda     $0104,x
         and     #$04
+.ifdef __ATARI5200__
         bne     @irq
+.else
+        sta     masked
+        bne     @irq
+        sta     _vbi_owed       ; (0: one no serial IRQ came to play is let go)
+.endif
         cli
 @irq:   lda     #0
         sta     ATRACT
@@ -278,8 +291,32 @@ vbi:
         sta     GPRIOR
 .endif
         jsr     prep            ; the first DLI's row
+.ifdef __ATARI5200__
+        jsr     vbi_rest
+        jmp     vbi_body        ; the clock, the pots, the shadows we also set
+.else
+; This VBI may have interrupted the serial port's IRQ handler: then no IRQ is
+; taken till it returns, and a serial byte lasts 920 cycles. With the players
+; and the sound it took longer, and a byte was lost. So then the handler does
+; those as it leaves, IRQs on (nstream.s: owes).
+        lda     masked
+        beq     @now
+        lda     #$80
+        sta     _vbi_owed
+        bne     @keys
+@now:   jsr     vbi_rest
+@keys:
+        lda     KEYDEL          ; the keyboard's debounce, stage 2's job
+        beq     @kd
+        dec     KEYDEL
+@kd:    lda     #1              ; no stage 2: run late (after this VBI and the
+        sta     CRITIC          ; serial IRQs), its DLISTL copy restarts the
+        jmp     SYSVBV          ; display list mid-screen. We set it all here.
+.endif
+
+vbi_rest:
         lda     flip            ; the players drawn by spr_flush: show them
-        beq     @nf
+        beq     @snd
         lda     front
         eor     #1
         sta     front
@@ -302,17 +339,7 @@ vbi:
         sta     SIZEM
         lda     #0
         sta     flip
-@nf:    jsr     _snd_vbi
-.ifdef __ATARI5200__
-        jmp     vbi_body        ; the clock, the pots, the shadows we also set
-.else
-        lda     KEYDEL          ; the keyboard's debounce, stage 2's job
-        beq     @kd
-        dec     KEYDEL
-@kd:    lda     #1              ; no stage 2: run late (after this VBI and the
-        sta     CRITIC          ; serial IRQs), its DLISTL copy restarts the
-        jmp     SYSVBV          ; display list mid-screen. We set it all here.
-.endif
+@snd:   jmp     _snd_vbi
 
 ; ---- the players -----------------------------------------------------------
 
